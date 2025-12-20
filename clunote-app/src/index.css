@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* Hide scrollbar for all elements */
+*::-webkit-scrollbar {
+    display: none;
+}
+
+* {
+    -ms-overflow-style: none;
+    /* IE and Edge */
+    scrollbar-width: none;
+    /* Firefox */
+}
+
+.editor:focus {
+    outline: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Scrollbar for editor */
+.editor::-webkit-scrollbar {
+    display: block !important;
+}
+
+.editor {
+    scrollbar-width: thin !important;
+    -ms-overflow-style: auto !important;
+}
+
+/* Restore scrollbar for toolbar */
+.toolbar::-webkit-scrollbar {
+    display: block !important;
+}
+
+.toolbar {
+    scrollbar-width: thin !important;
+    -ms-overflow-style: auto !important;
+}

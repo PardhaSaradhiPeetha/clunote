@@ -1,0 +1,28 @@
+# Node modules
+node_modules/
+clunote-app/node_modules/
+clunote-server/node_modules/
+
+# Environment files
+.env
+*.env
+clunote-app/.env
+clunote-server/.env
+
+# Build output (frontend)
+clunote-app/dist/
+clunote-app/dist-ssr/
+
+# Backend build (if any)
+clunote-server/dist/
+clunote-server/build/
+
+# Logs
+logs
+*.log
+
+# OS / IDE
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea
