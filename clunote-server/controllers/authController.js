@@ -3,15 +3,10 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
 
-
-let otpStore = {};
-
-// -------------------------------------
 // REGISTER USER
-// -------------------------------------
 exports.registerUser = async (req, res) => {
     try {
-        const { name, email, password } = req.body;
+        const { username, email, password } = req.body; // FIXED
 
         const exists = await User.findOne({ email });
         if (exists)
@@ -20,7 +15,7 @@ exports.registerUser = async (req, res) => {
         const hashed = await bcrypt.hash(password, 10);
 
         const newUser = await User.create({
-            username: name,
+            username, // FIXED
             email,
             password: hashed,
         });
@@ -38,17 +33,21 @@ exports.registerUser = async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
-        return res.json({ success: true, message: "Account created" });
+        return res.json({
+            success: true,
+            user: {
+                id: newUser._id,
+                username: newUser.username,
+                email: newUser.email,
+            },
+        });
     } catch (err) {
         console.log(err);
         return res.json({ success: false, message: "Server error" });
     }
 };
 
-
-// -------------------------------------
 // LOGIN USER
-// -------------------------------------
 exports.loginUser = async (req, res) => {
     try {
         const { email, password } = req.body;
@@ -60,6 +59,10 @@ exports.loginUser = async (req, res) => {
         const match = await bcrypt.compare(password, user.password);
         if (!match)
             return res.json({ success: false, message: "Invalid credentials" });
+
+        // Update lastLogin field
+        user.lastLogin = Date.now();
+        await user.save();
 
         const token = jwt.sign(
             { id: user._id },
@@ -74,32 +77,47 @@ exports.loginUser = async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
-        return res.json({ success: true, message: "Login successful" });
-
+        return res.json({
+            success: true,
+            user: {
+                id: user._id,
+                username: user.username,
+                email: user.email,
+            },
+        });
     } catch (err) {
         console.log(err);
         return res.json({ success: false, message: "Server error" });
     }
 };
 
-
-// -------------------------------------
 // LOGOUT
-// -------------------------------------
 exports.logoutUser = (req, res) => {
-    res.clearCookie("token");
-    return res.json({ success: true, message: "Logged out" });
+    res.clearCookie("token", {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: false,
+    });
+
+    return res.json({
+        success: true,
+        mode: "temp",
+        message: "Logged out, switched to temp session",
+    });
 };
 
-
-//-------------------------------------
-//Change Password
-//--------------------------------------
+// CHANGE PASSWORD
 exports.changePassword = async (req, res) => {
     try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: "Not authenticated"
+            });
+        }
+
         const { currentPassword, newPassword } = req.body;
 
-        // verifyToken attaches req.user.id
         const user = await User.findById(req.user.id);
         if (!user)
             return res.json({ success: false, message: "User not found" });
@@ -108,54 +126,48 @@ exports.changePassword = async (req, res) => {
         if (!match)
             return res.json({ success: false, message: "Current password incorrect" });
 
-        // Hash new password
         const hashed = await bcrypt.hash(newPassword, 10);
 
-        // Update password
-        await User.findByIdAndUpdate(user._id, { password: hashed });
+        user.password = hashed;
+        user.lastLogin = Date.now();
+        await user.save();
 
-        return res.json({ success: true, message: "Password changed successfully" });
-
+        return res.json({
+            success: true,
+            message: "Password changed successfully"
+        });
     } catch (err) {
         console.log("Change password error:", err);
         return res.json({ success: false, message: "Server error" });
     }
 };
 
-
-// -------------------------------------
 // GET PROFILE
-// -------------------------------------
 exports.getUserProfile = async (req, res) => {
     try {
-        // If no user attached (token invalid or missing)
         if (!req.user) {
-            return res.json({
-                success: false,
-                user: null,
-                message: "Not authenticated"
-            });
+            return res.json({ success: false });
         }
 
-        // User is authenticated
+        const user = await User.findById(req.user.id).select(
+            "username email createdAt lastLogin"
+        );
+
+        if (!user) {
+            return res.json({ success: false });
+        }
+
         return res.json({
             success: true,
-            user: req.user
+            user,
         });
-
     } catch (err) {
         console.error("Get profile error:", err);
-        return res.json({
-            success: false,
-            user: null,
-            message: "Server error"
-        });
+        return res.json({ success: false });
     }
 };
 
-// -------------------------------------
 // FORGOT PASSWORD → Send OTP
-// -------------------------------------
 exports.forgotPassword = async (req, res) => {
     try {
         const { email } = req.body;
@@ -164,63 +176,57 @@ exports.forgotPassword = async (req, res) => {
         if (!user)
             return res.json({ success: false, message: "User not found" });
 
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-        otpStore[email] = {
-            otp,
-            expires: Date.now() + 5 * 60 * 1000, // 5 minutes
-        };
+        const otp = Math.floor(100000 + Math.random() * 900000);
+        user.resetOTP = otp;
+        user.resetOTPExpire = Date.now() + 5 * 60 * 1000; // 5 minutes
+        await user.save();
 
         await sendEmail(email, "Your OTP Code", `Your OTP is: ${otp}`);
 
-        return res.json({ success: true, message: "OTP sent to your email" });
 
+        return res.json({ success: true, message: "OTP sent to your email" });
     } catch (err) {
         console.log(err);
         return res.json({ success: false, message: "Failed to send OTP" });
     }
 };
 
-
-// -------------------------------------
 // VERIFY OTP
-// -------------------------------------
 exports.verifyOtp = async (req, res) => {
     const { email, otp } = req.body;
 
-    const stored = otpStore[email];
+    const user = await User.findOne({ email });
 
-    if (!stored)
+    if (!user || !user.resetOTP)
         return res.json({ success: false, message: "OTP not requested" });
 
-    if (Date.now() > stored.expires)
+    if (Date.now() > user.resetOTPExpire)
         return res.json({ success: false, message: "OTP expired" });
 
-    if (stored.otp !== otp)
+    if (user.resetOTP !== Number(otp))
         return res.json({ success: false, message: "Invalid OTP" });
+
 
     return res.json({ success: true, message: "OTP verified" });
 };
 
-
-// -------------------------------------
 // RESET PASSWORD
-// -------------------------------------
 exports.resetPassword = async (req, res) => {
     const { email, newPassword } = req.body;
 
     try {
+        const user = await User.findOne({ email });
+        if (!user)
+            return res.json({ success: false, message: "User not found" });
+
         const hashed = await bcrypt.hash(newPassword, 10);
 
-        await User.findOneAndUpdate(
-            { email },
-            { password: hashed }
-        );
-
-        delete otpStore[email];
+        user.password = hashed;
+        user.resetOTP = undefined;
+        user.resetOTPExpire = undefined;
+        await user.save();
 
         return res.json({ success: true, message: "Password updated" });
-
     } catch (err) {
         console.log(err);
         return res.json({ success: false, message: "Failed to reset password" });

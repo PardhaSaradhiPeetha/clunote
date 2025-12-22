@@ -37,3 +37,37 @@
     scrollbar-width: thin !important;
     -ms-overflow-style: auto !important;
 }
+
+
+/* icon spinner */
+@keyframes pulse-ring {
+    0% {
+        transform: scale(0.95);
+        opacity: 0.8;
+    }
+
+    70% {
+        transform: scale(1.1);
+        opacity: 0;
+    }
+
+    100% {
+        opacity: 0;
+    }
+}
+
+.cloud-ring {
+    position: absolute;
+    inset: -2px;
+    border-radius: 9999px;
+    border: 7px solid;
+    animation: pulse-ring 1.8s ease-out infinite;
+}
+
+.cloud-ring.green {
+    border-color: #22c55e;
+}
+
+.cloud-ring.orange {
+    border-color: #fb923c;
+}

@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import FileIcon from "./assets/file.svg";
-import FavouriteIcon from "./assets/favourite.svg";
 import DeleteIcon from "./assets/delete.svg";
+import DeleteConfirm from "./DeleteConfirm";
 
-function FilesList({ folderId, folderName, allFilesMode, onFileOpen }) {
+const API = import.meta.env.VITE_API_URL;
+const ONE_DAY = 24 * 60 * 60 * 1000;
+
+function FilesList({ folderId, folderName, onFileOpen }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [showDelete, setShowDelete] = useState(false);
@@ -12,22 +15,28 @@ function FilesList({ folderId, folderName, allFilesMode, onFileOpen }) {
   const [files, setFiles] = useState([]);
 
   useEffect(() => {
-    if (!folderId) return;
+    let url = `${API}/files`;
 
-    fetch(`http://localhost:5000/api/ /files/${folderId}`, {
-      credentials: "include",
-    })
-      .then((res) => res.json())
-      .then((data) => setFiles(data));
+    if (folderId) {
+      url += `?folderId=${folderId}`;
+    }
+
+    fetch(url, { credentials: "include" })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch files");
+        return res.json();
+      })
+      .then((data) => {
+        const mapped = data.map((file) => ({
+          id: file.file_id,
+          name: file.title,
+          createdAt: new Date(file.created_at),
+        }));
+
+        setFiles(mapped);
+      })
+      .catch(console.error);
   }, [folderId]);
-
-  const toggleFavourite = (fileId) => {
-    setFiles(
-      files.map((file) =>
-        file.id === fileId ? { ...file, favourite: !file.favourite } : file
-      )
-    );
-  };
 
   const confirmDelete = (file) => {
     setDeleteTarget(file);
@@ -35,25 +44,39 @@ function FilesList({ folderId, folderName, allFilesMode, onFileOpen }) {
   };
 
   const deleteFile = () => {
-    setFiles(files.filter((f) => f.id !== deleteTarget.id));
-    setShowDelete(false);
+    if (!deleteTarget) return;
+
+    fetch(`${API}/files/${deleteTarget.id}`, {
+      method: "DELETE",
+      credentials: "include",
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Delete failed");
+
+        setFiles((prev) => prev.filter((f) => f.id !== deleteTarget.id));
+        setShowDelete(false);
+        setDeleteTarget(null);
+      })
+      .catch(console.error);
   };
 
-  const filteredFiles = files.filter(
-    (file) =>
+  const filteredFiles = files.filter((file) => {
+    const isRecent = Date.now() - file.createdAt.getTime() < ONE_DAY;
+
+    return (
       file.name.toLowerCase().includes(search.toLowerCase()) &&
-      (filter === "all" ||
-        (filter === "favourite" && file.favourite) ||
-        (filter === "recent" &&
-          (file.time.includes("h") || file.time.includes("d"))))
-  );
+      (filter !== "recent" || isRecent)
+    );
+  });
+
+
 
   return (
     <section className="border border-gray-300 rounded-lg bg-white p-6 h-full">
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-bold">
-          {allFilesMode || !folderName ? "Files" : folderName}
+          {folderName || "Files"}
         </h2>
         <input
           value={search}
@@ -65,7 +88,7 @@ function FilesList({ folderId, folderName, allFilesMode, onFileOpen }) {
 
       {/* Controls */}
       <div className="flex gap-2 mb-6">
-        {["all", "recent", "favourite"].map((f) => (
+        {["all", "recent"].map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
@@ -91,7 +114,7 @@ function FilesList({ folderId, folderName, allFilesMode, onFileOpen }) {
               <div>
                 <h3 className="font-medium">{file.name}</h3>
                 <p className="text-sm text-gray-600">
-                  {file.size} • {file.time}
+                  {file.createdAt.toLocaleDateString()}
                 </p>
               </div>
             </div>
@@ -112,29 +135,6 @@ function FilesList({ folderId, folderName, allFilesMode, onFileOpen }) {
                   alt="Delete"
                 />
               </button>
-
-              {/* FAVOURITE - Color toggle */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFavourite(file.id);
-                }}
-                className={`p-2 rounded transition-colors ${file.favourite
-                  ? "bg-sky-50 text-sky-500"
-                  : "hover:bg-gray-100"
-                  }`}
-              >
-                <img
-                  src={FavouriteIcon}
-                  alt="Favourite"
-                  className={`w-5 h-5 ${file.favourite ? "fill-sky-500" : ""}`}
-                  style={{
-                    filter: file.favourite
-                      ? "invert(54%) sepia(87%) saturate(348%) hue-rotate(173deg) brightness(97%) contrast(101%)"
-                      : "none",
-                  }}
-                />
-              </button>
             </div>
           </div>
         ))}
@@ -145,39 +145,15 @@ function FilesList({ folderId, folderName, allFilesMode, onFileOpen }) {
       )}
 
       {/* DELETE POPUP */}
-      {showDelete && (
-        <div
-          className="fixed inset-0 bg-black/20 backdrop-blur-sm flex items-center justify-center z-50"
-          onClick={() => setShowDelete(false)}
-        >
-          <div
-            className="bg-white p-6 rounded-xl shadow-lg w-72"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-semibold mb-2">
-              Delete {deleteTarget?.name}?
-            </h3>
-            <p className="text-gray-600 text-sm mb-5">
-              This action cannot be undone.
-            </p>
-
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setShowDelete(false)}
-                className="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={deleteFile}
-                className="px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DeleteConfirm
+        show={showDelete}
+        title={deleteTarget?.name}
+        onCancel={() => {
+          setShowDelete(false);
+          setDeleteTarget(null);
+        }}
+        onConfirm={deleteFile}
+      />
     </section>
   );
 }

@@ -8,9 +8,7 @@ router.post("/signup", auth.registerUser);
 router.post("/login", auth.loginUser);
 router.post("/logout", verifyToken, auth.logoutUser);
 router.post("/change-password", verifyToken, auth.changePassword);
-
-// Get logged in user profile - SIMPLIFIED
-router.get("/me", verifyToken, auth.getUserProfile);
+router.get("/me", verifyToken, auth.getUserProfile);//User data 
 
 // Forgot password routes
 router.post("/forgot-password", auth.forgotPassword);

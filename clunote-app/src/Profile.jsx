@@ -1,283 +1,154 @@
-import { useState, useEffect } from "react";
+import React, { useState } from 'react';
 
-export default function ProfileCard({
-  isLoggedIn = false,
-  onLoginClick = () => {},
-}) {
-  const [user, setUser] = useState(null);
+const API = import.meta.env.VITE_API_URL;
+
+export default function ProfileCard({ user, onLogout, onChangePassword }) {
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
 
-  // new + confirm password states
-  const [newPass, setNewPass] = useState("");
-  const [confirmPass, setConfirmPass] = useState("");
+  const handleChangePassword = async () => {
+    setError(null);
+    setSuccess(null);
 
-  const API = "http://localhost:5000";
-
-  // Fetch logged-in user details
-  useEffect(() => {
-    if (!isLoggedIn) return;
-
-    fetch(`${API}/auth/me`, {
-      credentials: "include",
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          setUser({
-            username: data.user.username,
-            email: data.user.email,
-            filesCount: data.user.filesCount || 0,
-            foldersCount: data.user.foldersCount || 0,
-            lastLogin: data.user.createdAt,
-          });
-        }
-      })
-      .catch((err) => console.log("Profile load error:", err));
-  }, [isLoggedIn]);
-
-  // Safe fallback when user is not logged in
-  const displayUser = user || {
-    username: "Guest",
-    email: "guest@example.com",
-    filesCount: 0,
-    foldersCount: 0,
-    lastLogin: new Date().toISOString(),
-  };
-
-  const initial = displayUser.username.charAt(0);
-  const avatarColor = user ? "bg-blue-500" : "bg-gray-500";
-
-  // Format timestamps
-  const formatTime = (dateString) => {
-    const now = new Date();
-    const date = new Date(dateString);
-    const diff = Math.floor((now - date) / (1000 * 60));
-
-    if (diff < 1) return "Just now";
-    if (diff < 60) return `${diff} mins ago`;
-    if (diff < 1440) return `${Math.floor(diff / 60)} hours ago`;
-    return `${Math.floor(diff / 1440)} days ago`;
-  };
-
-  // Handle Change Password Submit
-  const handlePasswordChange = async (e) => {
-    e.preventDefault();
-
-    const current = e.target.current.value;
-
-    if (newPass !== confirmPass) {
-      alert("Passwords do not match");
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match");
       return;
     }
 
-    const res = await fetch(`${API}/auth/change-password`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        currentPassword: current,
-        newPassword: newPass,
-      }),
-    });
+    try {
+      const response = await fetch(`${API}/auth/change-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          currentPassword,
+          newPassword,
+        }),
+      });
 
-    const data = await res.json();
+      const data = await response.json();
 
-    if (data.success) {
-      alert("Password changed successfully");
+      if (!data.success) {
+        throw new Error(data.message || "Failed to change password");
+      }
+
+      setSuccess("Password changed successfully");
       setShowChangePassword(false);
-      setNewPass("");
-      setConfirmPass("");
-    } else {
-      alert(data.message);
+
+      // clear fields
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+
+    } catch (err) {
+      setError(err.message || "Failed to change password");
     }
   };
 
+  const initial = user.username?.[0]?.toUpperCase() || '?';
+
   return (
-    <section className="h-full bg-linear-to-br from-gray-50 to-blue-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl p-8 w-96 border border-gray-100">
-        {/* HEADER */}
-        <div className="flex items-center space-x-4 mb-8">
-          <div
-            className={`${avatarColor} w-16 h-16 rounded-full flex items-center justify-center text-white text-2xl font-bold`}
-          >
+    <div className="h-full flex items-center justify-center bg-gray-50 p-4">
+      <div className="bg-white p-6 rounded-xl w-full max-w-sm shadow-md space-y-6">
+        {/* Header */}
+        <div className="flex gap-4 items-center">
+          <div className="bg-blue-500 w-14 h-14 rounded-full flex items-center justify-center text-white text-xl font-bold">
             {initial}
           </div>
           <div>
-            <h2 className="text-xl font-semibold text-gray-800">
-              {displayUser.username}
-            </h2>
-            <p className="text-gray-500 text-sm">{displayUser.email}</p>
-            {!isLoggedIn && (
-              <p className="text-xs text-blue-600 mt-1">
-                Guest Mode - Login for full access
-              </p>
-            )}
+            <h2 className="font-bold text-lg">{user.username}</h2>
+            <p className="text-sm text-gray-600">{user.email}</p>
           </div>
         </div>
 
-        {/* STATS */}
-        <div className="grid grid-cols-2 gap-4 mb-6">
-          <div
-            className={`p-4 rounded-lg ${
-              isLoggedIn ? "bg-blue-50" : "bg-gray-50"
-            }`}
-          >
-            <div
-              className={`text-2xl font-bold ${
-                isLoggedIn ? "text-blue-600" : "text-gray-400"
-              }`}
-            >
-              {displayUser.filesCount}
-            </div>
-            <div
-              className={`${
-                isLoggedIn ? "text-blue-600" : "text-gray-500"
-              } text-sm`}
-            >
-              Files
-            </div>
+        {/* Stats */}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="bg-blue-50 rounded-lg p-4 text-center">
+            <p className="text-2xl font-bold text-blue-600">
+              {user.foldersCount ?? 0}
+            </p>
+            <p className="text-xs text-gray-600 mt-1">Folders</p>
           </div>
 
-          <div
-            className={`p-4 rounded-lg ${
-              isLoggedIn ? "bg-green-50" : "bg-gray-50"
-            }`}
-          >
-            <div
-              className={`text-2xl font-bold ${
-                isLoggedIn ? "text-green-600" : "text-gray-400"
-              }`}
-            >
-              {displayUser.foldersCount}
-            </div>
-            <div
-              className={`${
-                isLoggedIn ? "text-green-600" : "text-gray-500"
-              } text-sm`}
-            >
-              Folders
-            </div>
+          <div className="bg-blue-50 rounded-lg p-4 text-center">
+            <p className="text-2xl font-bold text-blue-600">
+              {user.filesCount ?? 0}
+            </p>
+            <p className="text-xs text-gray-600 mt-1">Files</p>
           </div>
         </div>
 
-        {/* LAST LOGIN */}
-        <div className="mb-6 p-3 bg-gray-50 rounded-lg">
-          <div className="text-sm text-gray-500">
-            {isLoggedIn ? "Last login" : "Current session"}
+        {/* Actions */}
+        {showChangePassword ? (
+          <div className="space-y-4">
+            <input
+              type="password"
+              placeholder="Current Password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className="w-full p-2 border border-gray-300 rounded-lg"
+            />
+            <input
+              type="password"
+              placeholder="New Password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full p-2 border border-gray-300 rounded-lg"
+            />
+            <input
+              type="password"
+              placeholder="Confirm Password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="w-full p-2 border border-gray-300 rounded-lg"
+            />
+            {error && <p className="text-red-500">{error}</p>}
+            {success && <p className="text-green-500">{success}</p>}
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowChangePassword(false)}
+                className="w-full border border-gray-300 bg-white py-2.5 rounded-lg hover:bg-gray-50 transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleChangePassword}
+                className="w-full bg-blue-500 text-white py-2.5 rounded-lg hover:bg-blue-600 transition"
+              >
+                Change Password
+              </button>
+            </div>
           </div>
-          <div className="text-gray-800">
-            {formatTime(displayUser.lastLogin)}
-          </div>
-        </div>
-
-        {/* LOGGED IN UI */}
-        {isLoggedIn ? (
-          <>
-            {/* Toggle Change Password */}
+        ) : (
+          <div className="space-y-3">
             <button
-              onClick={() => setShowChangePassword(!showChangePassword)}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg mb-4"
+              onClick={() => setShowChangePassword(true)}
+              className="w-full border border-gray-300 bg-white py-2.5 rounded-lg hover:bg-gray-50 transition"
             >
-              {showChangePassword ? "Hide Change Password" : "Change Password"}
+              Change Password
             </button>
 
-            {/* CHANGE PASSWORD PANEL */}
-            {showChangePassword && (
-              <div className="mb-4 p-4 border rounded-lg mt-2 bg-gray-50">
-                <form onSubmit={handlePasswordChange} className="space-y-3">
-                  <input
-                    name="current"
-                    type="password"
-                    placeholder="Current Password"
-                    className="w-full p-2 border rounded"
-                    required
-                  />
-
-                  <input
-                    name="newPass"
-                    type="password"
-                    placeholder="New Password"
-                    className="w-full p-2 border rounded"
-                    value={newPass}
-                    onChange={(e) => setNewPass(e.target.value)}
-                    required
-                  />
-
-                  <input
-                    name="confirm"
-                    type="password"
-                    placeholder="Confirm Password"
-                    className="w-full p-2 border rounded"
-                    value={confirmPass}
-                    onChange={(e) => setConfirmPass(e.target.value)}
-                    required
-                  />
-
-                  {/* Password mismatch message */}
-                  {newPass && confirmPass && newPass !== confirmPass && (
-                    <p className="text-red-600 text-sm">
-                      Passwords do not match
-                    </p>
-                  )}
-
-                  <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      disabled={
-                        !newPass || !confirmPass || newPass !== confirmPass
-                      }
-                      className={`flex-1 p-2 text-white rounded ${
-                        newPass && confirmPass && newPass === confirmPass
-                          ? "bg-blue-600 hover:bg-blue-700"
-                          : "bg-gray-400 cursor-not-allowed"
-                      }`}
-                    >
-                      Update
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowChangePassword(false);
-                        setNewPass("");
-                        setConfirmPass("");
-                      }}
-                      className="flex-1 p-2 border rounded"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            {/* LOGOUT BUTTON */}
             <button
-              onClick={() => {
-                fetch(`${API}/auth/logout`, {
-                  method: "POST",
-                  credentials: "include",
-                }).then(() => window.location.reload());
-              }}
-              className="w-full py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg mt-4"
+              onClick={onLogout}
+              className="w-full bg-red-500 text-white py-2.5 rounded-lg hover:bg-red-600 transition"
             >
               Logout
             </button>
-          </>
-        ) : (
-          <button
-            onClick={onLoginClick}
-            className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg mb-4"
-          >
-            Login / Sign Up
-          </button>
+          </div>
         )}
 
-        <div className="text-center text-xs text-gray-500 mt-2">
-          {isLoggedIn ? "Profile" : "Guest"} •{" "}
-          {formatTime(displayUser.lastLogin)}
+        {/* Recent login */}
+        <div className="text-xs text-gray-500 text-center pt-2 border-t border-gray-100">
+          Last login:{" "}
+          {user.lastLogin
+            ? new Date(user.lastLogin).toLocaleDateString()
+            : "N/A"}
         </div>
       </div>
-    </section>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 
 import DownloadIcon from "./assets/download.svg";
-import ShareIcon from "./assets/share.svg";
+import LinkIcon from "./assets/link-icon.svg";
 import UndoIcon from "./assets/undo.svg";
 import RedoIcon from "./assets/redo.svg";
 import CopyIcon from "./assets/copy.svg";
@@ -11,10 +11,10 @@ import SaveToCloud from "./assets/cloud-check.svg";
 
 import { downloadPDF, downloadDocx } from "./documentConverter";
 
+const API = import.meta.env.VITE_API_URL;
+
 function TextEditor({ file }) {
   const editorRef = useRef(null);
-  const menuRef = useRef(null);
-
   const [title, setTitle] = useState("Untitled");
   const [openMenu, setOpenMenu] = useState(false);
   const [fmt, setFmt] = useState({
@@ -23,22 +23,28 @@ function TextEditor({ file }) {
     underline: false,
   });
 
+  const tempCode = file?.isTemp ? file.id : null;
+
+  const isEmptyContent = () => {
+    const el = editorRef.current;
+    if (!el) return true;
+
+    const text = el.innerText.replace(/\u200B/g, "").trim();
+    return text.length === 0;
+  };
+
   // Load file
   useEffect(() => {
-    if (file) {
-      setTitle(file.name.replace(/\.[^/.]+$/, "") || "Untitled");
-      editorRef.current.innerHTML = file.content || "<p><br></p>";
-    } else {
-      setTitle("Untitled");
-      editorRef.current.innerHTML = "<p><br></p>";
-    }
+    if (!editorRef.current) return;
+
+    setTitle((file.title || "Untitled").replace(/\.[^/.]+$/, ""));
+    editorRef.current.innerHTML = file.content || "<p><br></p>";
   }, [file]);
 
-  const run = (cmd, val = null) => {
-    editorRef.current?.focus();
-    try {
-      document.execCommand(cmd, false, val);
-    } catch { }
+  const run = (cmd, val) => {
+    if (!editorRef.current) return;
+    editorRef.current.focus();
+    document.execCommand(cmd, false, val);
     updateFormatState();
   };
 
@@ -59,27 +65,17 @@ function TextEditor({ file }) {
 
   // Clean paste (strip all formatting)
   const handlePaste = (e) => {
-    if (!e.clipboardData) return;
-
     e.preventDefault();
-    const text = e.clipboardData.getData("text/plain");
-
-    const html = text
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((l) => l !== "")
-      .map((line) => `<p style="margin:0 0 .5em 0;">${line}</p>`)
-      .join("");
-
-    run("insertHTML", html || "<p><br></p>");
+    const text = e.clipboardData?.getData("text/plain") || "";
+    run("insertText", text);
   };
 
   // Reset editor when empty
   const checkEmpty = () => {
-    const text = (editorRef.current.innerText || "").trim();
-    const hasImages = editorRef.current.querySelectorAll("img").length > 0;
+    if (!editorRef.current) return;
 
-    if (text === "" && !hasImages) {
+    const text = editorRef.current.innerText.trim();
+    if (!text) {
       editorRef.current.innerHTML = "<p><br></p>";
       setFmt({ bold: false, italic: false, underline: false });
     }
@@ -89,10 +85,8 @@ function TextEditor({ file }) {
   const doDownload = async (type) => {
     if (!editorRef.current) return;
 
-    const text = (editorRef.current.innerText || "").trim();
-    const hasImages = editorRef.current.querySelectorAll("img").length > 0;
-
-    if (text === "" && !hasImages) {
+    const text = editorRef.current.innerText.trim();
+    if (!text) {
       alert("Document is empty. Type something before downloading.");
       return;
     }
@@ -104,21 +98,53 @@ function TextEditor({ file }) {
     }
   };
 
-  const toggleMenu = () => setOpenMenu((s) => !s);
-
-  const closeOnClickOutside = (e) => {
-    if (!menuRef.current) return;
-    if (!menuRef.current.contains(e.target)) setOpenMenu(false);
-  };
+  const toggleMenu = () => setOpenMenu(true);
 
   useEffect(() => {
+    const closeMenu = () => setOpenMenu(false);
+
     document.addEventListener("selectionchange", updateFormatState);
-    document.addEventListener("mousedown", closeOnClickOutside);
+    document.addEventListener("mousedown", closeMenu);
+
     return () => {
       document.removeEventListener("selectionchange", updateFormatState);
-      document.removeEventListener("mousedown", closeOnClickOutside);
+      document.removeEventListener("mousedown", closeMenu);
     };
   }, []);
+
+  if (file?.isTemp && !file.id) {
+    return (
+      <div className="flex items-center justify-center h-full text-red-500">
+        Invalid temporary file
+      </div>
+    );
+  }
+
+  const getEditorState = () => ({
+    text: editorRef.current?.innerText.trim() || "",
+  });
+
+  const handleSave = async () => {
+    if (isEmptyContent()) return;
+
+    const endpoint = file.isTemp
+      ? `${API}/temp/save`
+      : `${API}/files/save`;
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      credentials: file.isTemp ? "omit" : "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: file.id,
+        title,
+        content: editorRef.current.innerHTML,
+      }),
+    });
+
+    const data = await res.json();
+    alert(data.success ? "Saved" : data.message || "Save failed");
+  };
 
   return (
     <section className="outline-2 outline-gray-400 rounded-xl w-full h-full flex flex-col">
@@ -138,7 +164,16 @@ function TextEditor({ file }) {
           className="text-2xl font-semibold bg-transparent outline-none px-2 py-1 w-full"
         />
 
-        <ul className="flex gap-5 items-center shrink-0" ref={menuRef}>
+        <ul className="flex gap-3 items-center shrink-0">
+          {/* TEMP CODE (only for temp files) */}
+          {tempCode && (
+            <li className="flex items-center gap-1 px-3 py-1 rounded-lg border border-orange-300 bg-orange-50 text-orange-700 text-sm font-mono">
+              <span className="opacity-70">Code:</span>
+              <span className="font-semibold tracking-widest">{tempCode}</span>
+            </li>
+          )}
+
+          {/* DOWNLOAD */}
           <li className="relative shrink-0">
             <button
               onClick={toggleMenu}
@@ -154,7 +189,7 @@ function TextEditor({ file }) {
                     doDownload("pdf");
                     setOpenMenu(false);
                   }}
-                  className="p-3 text-left hover:bg-sky-400 hover:text-white hover:font-bold"
+                  className="p-3 hover:bg-sky-400 hover:text-white hover:font-bold"
                 >
                   PDF
                 </button>
@@ -163,17 +198,29 @@ function TextEditor({ file }) {
                     doDownload("docx");
                     setOpenMenu(false);
                   }}
-                  className="p-3 text-left hover:bg-sky-400 hover:text-white hover:font-bold"
+                  className="p-3 hover:bg-sky-400 hover:text-white hover:font-bold"
                 >
                   DOCX
                 </button>
               </div>
             )}
           </li>
-
-          <button className="p-2 hover:bg-gray-100 rounded-xl shrink-0">
-            <img src={ShareIcon} className="w-6 h-6 shrink-0" alt="share" />
+          {/* Link Copy button */}
+          <button
+            title="copy link"
+            className="p-2 hover:bg-gray-100 rounded-xl shrink-0"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(window.location.href);
+                alert("Link copied to clipboard");
+              } catch {
+                alert("Failed to copy link");
+              }
+            }}
+          >
+            <img src={LinkIcon} className="w-6 h-6 shrink-0" alt="copy link" />
           </button>
+
         </ul>
       </header>
 
@@ -186,8 +233,14 @@ function TextEditor({ file }) {
           contentEditable
           suppressContentEditableWarning
           onPaste={handlePaste}
+          onDrop={(e) => e.preventDefault()}
+          onBeforeInput={(e) => {
+            if (e.inputType === "insertFromPaste" && e.dataTransfer) {
+              e.preventDefault();
+            }
+          }}
           onInput={checkEmpty}
-          className="bg-whitesmoke  w-full h-full p-6 pb-28 overflow-y-auto leading-relaxed"
+          className="bg-whitesmoke w-full h-full p-6 pb-28 overflow-y-auto leading-relaxed"
           style={{ outline: "none" }}
         />
 
@@ -204,7 +257,6 @@ function TextEditor({ file }) {
     overflow-x-auto
   "
         >
-          {/* B I U */}
           {[
             ["bold", "B"],
             ["italic", "I"],
@@ -275,14 +327,12 @@ function TextEditor({ file }) {
             <option value="justify">Justify</option>
           </select>
 
-          {/* Color */}
           <input
             type="color"
             className="w-8 h-8 rounded"
             onChange={(e) => run("foreColor", e.target.value)}
           />
 
-          {/* Undo / Redo / Cut / Copy / Paste */}
           {[
             ["undo", UndoIcon],
             ["redo", RedoIcon],
@@ -313,19 +363,11 @@ function TextEditor({ file }) {
           {/* Save */}
           <button
             className="p-2 bg-sky-300 hover:bg-sky-400 rounded-xl shrink-0"
-            onClick={() =>
-              fetch("/api/saveNote", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  title,
-                  content: editorRef.current.innerHTML,
-                }),
-              }).then(() => alert("Saved!"))
-            }
+            onClick={handleSave}
           >
             <img src={SaveToCloud} className="w-8 h-8" />
           </button>
+
         </div>
       </div>
     </section>

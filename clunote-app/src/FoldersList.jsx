@@ -2,6 +2,40 @@ import { useState, useEffect } from "react";
 import FolderIcon from "./assets/folder.svg";
 import FavouriteIcon from "./assets/favourite.svg";
 import DeleteIcon from "./assets/delete.svg";
+import DeleteConfirm from "./DeleteConfirm";
+
+const API = import.meta.env.VITE_API_URL;
+
+
+function FolderActions({ folder, onDelete, onToggleFav, favColor }) {
+  return (
+    <div className="flex gap-1">
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete(folder);
+        }}
+        className="p-1 hover:bg-red-100 rounded"
+      >
+        <img src={DeleteIcon} className="w-5 h-5 opacity-70" />
+      </button>
+
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleFav(folder.id);
+        }}
+        className="p-1 hover:bg-gray-100 rounded"
+      >
+        <img
+          src={FavouriteIcon}
+          className="w-5 h-5"
+          style={{ filter: favColor(folder.favourite) }}
+        />
+      </button>
+    </div>
+  );
+}
 
 function FoldersList({ onFolderOpen }) {
   const [viewMode, setViewMode] = useState("grid");
@@ -12,14 +46,28 @@ function FoldersList({ onFolderOpen }) {
 
   const [folders, setFolders] = useState([]);
 
-  //Temporary Folders
   useEffect(() => {
-    setFolders([
-      { id: 1, name: "Work", files: 12, time: "2h ago", favourite: false },
-      { id: 2, name: "Personal", files: 8, time: "1d ago", favourite: true },
-      { id: 3, name: "Ideas", files: 5, time: "4h ago", favourite: false },
-    ]);
+    fetch(`${API}/folders`, {
+      credentials: "include",
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch folders");
+        return res.json();
+      })
+      .then((data) => {
+        const mapped = data.map((folder) => ({
+          id: folder.folder_id,
+          name: folder.title,
+          files: folder.file_count,
+          time: new Date(folder.created_at).toLocaleDateString(),
+          favourite: false,
+        }));
+
+        setFolders(mapped);
+      })
+      .catch((err) => console.error(err));
   }, []);
+
 
 
   const confirmDelete = (folder) => {
@@ -28,8 +76,19 @@ function FoldersList({ onFolderOpen }) {
   };
 
   const deleteFolder = () => {
-    setFolders(folders.filter((f) => f.id !== deleteTarget.id));
-    setShowDelete(false);
+    if (!deleteTarget) return;
+    fetch(`${API}/folders/${deleteTarget.id}`, {
+      method: "DELETE",
+      credentials: "include",
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Delete failed");
+
+        setFolders((prev) => prev.filter((f) => f.id !== deleteTarget.id));
+        setShowDelete(false);
+        setDeleteTarget(null);
+      })
+      .catch(console.error);
   };
 
   const toggleFavourite = (id) => {
@@ -63,31 +122,12 @@ function FoldersList({ onFolderOpen }) {
       <div className="flex justify-between items-start mb-2">
         <img src={FolderIcon} className="w-7 h-7" />
 
-        <div className="flex gap-1">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              confirmDelete(folder);
-            }}
-            className="p-1 hover:bg-red-100 rounded"
-          >
-            <img src={DeleteIcon} className="w-5 h-5 opacity-70" />
-          </button>
-
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleFavourite(folder.id);
-            }}
-            className="p-1 hover:bg-gray-100 rounded"
-          >
-            <img
-              src={FavouriteIcon}
-              className="w-5 h-5"
-              style={{ filter: favColor(folder.favourite) }}
-            />
-          </button>
-        </div>
+        <FolderActions
+          folder={folder}
+          onDelete={confirmDelete}
+          onToggleFav={toggleFavourite}
+          favColor={favColor}
+        />
       </div>
 
       <h3 className="font-medium text-sm truncate">{folder.name}</h3>
@@ -95,6 +135,7 @@ function FoldersList({ onFolderOpen }) {
       <p className="text-xs text-gray-500 mt-1">{folder.time}</p>
     </div>
   );
+
 
   // Reusable list row
   const FolderRow = ({ folder }) => (
@@ -112,31 +153,12 @@ function FoldersList({ onFolderOpen }) {
         </div>
       </div>
 
-      <div className="flex gap-2">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            confirmDelete(folder);
-          }}
-          className="p-2 hover:bg-gray-100 rounded"
-        >
-          <img src={DeleteIcon} className="w-5 h-5 opacity-70" />
-        </button>
-
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleFavourite(folder.id);
-          }}
-          className="p-2 hover:bg-gray-100 rounded"
-        >
-          <img
-            src={FavouriteIcon}
-            className="w-5 h-5"
-            style={{ filter: favColor(folder.favourite) }}
-          />
-        </button>
-      </div>
+      <FolderActions
+        folder={folder}
+        onDelete={confirmDelete}
+        onToggleFav={toggleFavourite}
+        favColor={favColor}
+      />
     </div>
   );
 
@@ -182,7 +204,7 @@ function FoldersList({ onFolderOpen }) {
         </div>
       </div>
 
-      {/* ⭐ Render Mode */}
+      {/*Render Mode */}
       {viewMode === "grid" ? (
         <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
           {filteredFolders.map((folder) => (
@@ -196,42 +218,15 @@ function FoldersList({ onFolderOpen }) {
           ))}
         </div>
       )}
-
-      {/* Delete Modal */}
-      {showDelete && (
-        <div
-          className="fixed inset-0 bg-black/20 flex items-center justify-center z-50"
-          onClick={() => setShowDelete(false)}
-        >
-          <div
-            className="bg-white p-6 rounded-xl shadow-lg w-72"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-semibold mb-2">
-              Delete {deleteTarget?.name}?
-            </h3>
-
-            <p className="text-gray-600 text-sm mb-5">
-              This action cannot be undone.
-            </p>
-
-            <div className="flex justify-end gap-3">
-              <button
-                className="px-4 py-2 bg-gray-100 rounded-lg"
-                onClick={() => setShowDelete(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="px-4 py-2 bg-red-500 text-white rounded-lg"
-                onClick={deleteFolder}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DeleteConfirm
+        show={showDelete}
+        title={deleteTarget?.name}
+        onCancel={() => {
+          setShowDelete(false);
+          setDeleteTarget(null);
+        }}
+        onConfirm={deleteFolder}
+      />
     </section>
   );
 }

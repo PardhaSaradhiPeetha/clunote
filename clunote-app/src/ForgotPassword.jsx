@@ -1,61 +1,93 @@
 import { useState } from "react";
 
-const API = "http://localhost:5000";
+const API = import.meta.env.VITE_API_URL;
 
 export default function ForgotPassword({ onBack }) {
-  const [step, setStep] = useState(1); // 1 = email, 2 = otp verify
+  const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [message, setMessage] = useState(null);
+  const [loading, setLoading] = useState(false);
 
   async function sendOTP() {
-    if (!email) return alert("Enter your email");
+    if (!email || loading) return;
 
-    const res = await fetch(`${API}/auth/send-otp`, {
+    setLoading(true);
+    setMessage(null);
+
+    const res = await fetch(`${API}/auth/forgot-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });
 
     const data = await res.json();
-    alert(data.message);
-
+    setMessage(data.message);
     if (data.success) setStep(2);
+
+    setLoading(false);
+  }
+
+  async function verifyOTP() {
+    if (!otp || loading) return;
+
+    setLoading(true);
+    setMessage(null);
+
+    const res = await fetch(`${API}/auth/verify-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp }),
+    });
+
+    const data = await res.json();
+    setMessage(data.message);
+    if (data.success) setStep(3);
+
+    setLoading(false);
   }
 
   async function resetPassword() {
-    if (!otp || !newPassword) return alert("Enter all fields");
+    if (!newPassword || loading) return;
+
+    setLoading(true);
+    setMessage(null);
 
     const res = await fetch(`${API}/auth/reset-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, otp, newPassword }),
+      body: JSON.stringify({ email, newPassword }),
     });
 
     const data = await res.json();
-    alert(data.message);
-
+    setMessage(data.message);
     if (data.success) onBack();
+
+    setLoading(false);
   }
 
   return (
     <div className="p-4 flex justify-center items-center h-full">
       <div className="bg-white p-6 rounded-xl shadow-lg w-80">
         <h2 className="text-xl font-semibold mb-4">
-          {step === 1 ? "Forgot Password" : "Verify OTP"}
+          {["Forgot Password", "Verify OTP", "Reset Password"][step - 1]}
         </h2>
+
+        {message && <p className="text-sm text-center mb-3">{message}</p>}
 
         {step === 1 && (
           <>
             <input
               className="w-full p-2 border rounded mb-3"
-              placeholder="Enter your email"
+              placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
             <button
               className="w-full bg-blue-600 text-white py-2 rounded"
               onClick={sendOTP}
+              disabled={loading}
             >
               Send OTP
             </button>
@@ -66,11 +98,22 @@ export default function ForgotPassword({ onBack }) {
           <>
             <input
               className="w-full p-2 border rounded mb-3"
-              placeholder="Enter OTP"
+              placeholder="OTP"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
             />
+            <button
+              className="w-full bg-blue-600 text-white py-2 rounded"
+              onClick={verifyOTP}
+              disabled={loading}
+            >
+              Verify OTP
+            </button>
+          </>
+        )}
 
+        {step === 3 && (
+          <>
             <input
               type="password"
               className="w-full p-2 border rounded mb-3"
@@ -78,10 +121,10 @@ export default function ForgotPassword({ onBack }) {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />
-
             <button
               className="w-full bg-blue-600 text-white py-2 rounded"
               onClick={resetPassword}
+              disabled={loading}
             >
               Reset Password
             </button>

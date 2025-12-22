@@ -3,15 +3,22 @@ const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const session = require("express-session");
-const mongoose = require("mongoose");
+const connectMongo = require("./database/mongodb");
+const { verifyToken } = require("./middleware/authMiddleware");
 const authRoutes = require("./routes/authRoutes.js");
-const cloudRoutes = require("./routes/cloudRoutes");
+const folderRoutes = require("./routes/folderRoutes");
+const fileRoutes = require("./routes/fileRoutes");
+const tempRoutes = require("./routes/tempRoutes");
+const TempFiles = require("./models/TempFiles");
+
 const app = express();
+
+connectMongo();
 
 // CORS Setup
 app.use(
   cors({
-    origin: "http://localhost:5173",//need to change here
+    origin: "http://localhost:5173",
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
@@ -36,32 +43,26 @@ app.use(
   })
 );
 
-// MongoDB
-mongoose.set("strictQuery", false);
+//Auto delete temp files on startup and for every 3 hrs of file
+(async () => {
+  try {
+    await TempFiles.deleteExpired();
+    console.log("Initial temp cleanup done");
+  } catch (e) {
+    console.error("Initial temp cleanup failed", e);
+  }
+})();
 
-mongoose
-  .connect(process.env.MONGO_URL, { tls:true })
-  .then(() => console.log("✅ MongoDB connected"))
-  .catch((err) => console.error("❌ MongoDB error:", err));
-
-//============Health Check=========
-// Add this after session setup, before routes
-app.get("/health", (req, res) => {
-  res.json({
-    status: "OK",
-    message: "Backend is running",
-    timestamp: new Date().toISOString()
-  });
-});
-
-app.get("/test", (req, res) => {
-  res.json({ message: "Test endpoint working!" });
-});
+setInterval(() => {
+  TempFiles.deleteExpired().catch(console.error);
+}, 10 * 60 * 1000);
 
 
 // ========== ROUTES ==========
 app.use("/auth", authRoutes);
-app.use("/cloud", cloudRoutes);
+app.use("/folders", verifyToken, folderRoutes);
+app.use("/files", verifyToken, fileRoutes);
+app.use("/temp", tempRoutes);
 
 app.listen(process.env.PORT, () =>
   console.log(`Server running at http://localhost:${process.env.PORT}`)
