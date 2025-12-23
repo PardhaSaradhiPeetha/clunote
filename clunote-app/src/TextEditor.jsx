@@ -23,23 +23,46 @@ function TextEditor({ file }) {
     underline: false,
   });
 
-  const tempCode = file?.isTemp ? file.id : null;
+  const updateFormatState = () => {
+    if (!editorRef.current) return;
+    if (!editorRef.current.contains(document.activeElement)) return;
 
-  const isEmptyContent = () => {
-    const el = editorRef.current;
-    if (!el) return true;
+    const q = (cmd) => {
+      try {
+        return document.queryCommandState(cmd);
+      } catch {
+        return false;
+      }
+    };
 
-    const text = el.innerText.replace(/\u200B/g, "").trim();
-    return text.length === 0;
+    setFmt(prev => {
+      const next = {
+        bold: q("bold"),
+        italic: q("italic"),
+        underline: q("underline"),
+      };
+
+      if (
+        prev.bold === next.bold &&
+        prev.italic === next.italic &&
+        prev.underline === next.underline
+      ) {
+        return prev;
+      }
+
+      return next;
+    });
   };
 
-  // Load file
   useEffect(() => {
-    if (!editorRef.current) return;
+    document.addEventListener("selectionchange", updateFormatState);
+    document.addEventListener("mouseup", updateFormatState);
 
-    setTitle((file.title || "Untitled").replace(/\.[^/.]+$/, ""));
-    editorRef.current.innerHTML = file.content || "<p><br></p>";
-  }, [file]);
+    return () => {
+      document.removeEventListener("selectionchange", updateFormatState);
+      document.removeEventListener("mouseup", updateFormatState);
+    };
+  }, []);
 
   const run = (cmd, val) => {
     if (!editorRef.current) return;
@@ -48,37 +71,20 @@ function TextEditor({ file }) {
     updateFormatState();
   };
 
-  const updateFormatState = () => {
-    const q = (c) => {
-      try {
-        return document.queryCommandState(c);
-      } catch {
-        return false;
-      }
-    };
-    setFmt({
-      bold: q("bold"),
-      italic: q("italic"),
-      underline: q("underline"),
-    });
-  };
+  // Load file
+  useEffect(() => {
+    if (!editorRef.current) return;
+
+    setTitle((file.title || "Untitled").replace(/\.[^/.]+$/, ""));
+    editorRef.current.innerHTML = file.content || "<p><br></p>";
+
+  }, [file]);
 
   // Clean paste (strip all formatting)
   const handlePaste = (e) => {
     e.preventDefault();
     const text = e.clipboardData?.getData("text/plain") || "";
     run("insertText", text);
-  };
-
-  // Reset editor when empty
-  const checkEmpty = () => {
-    if (!editorRef.current) return;
-
-    const text = editorRef.current.innerText.trim();
-    if (!text) {
-      editorRef.current.innerHTML = "<p><br></p>";
-      setFmt({ bold: false, italic: false, underline: false });
-    }
   };
 
   // PDF / DOCX export
@@ -98,52 +104,29 @@ function TextEditor({ file }) {
     }
   };
 
-  const toggleMenu = () => setOpenMenu(true);
-
   useEffect(() => {
-    const closeMenu = () => setOpenMenu(false);
-
-    document.addEventListener("selectionchange", updateFormatState);
+    const closeMenu = () => {
+      if (openMenu) setOpenMenu(false);
+    };
     document.addEventListener("mousedown", closeMenu);
 
     return () => {
-      document.removeEventListener("selectionchange", updateFormatState);
       document.removeEventListener("mousedown", closeMenu);
     };
   }, []);
 
-  if (file?.isTemp && !file.id) {
-    return (
-      <div className="flex items-center justify-center h-full text-red-500">
-        Invalid temporary file
-      </div>
-    );
-  }
-
-  const getEditorState = () => ({
-    text: editorRef.current?.innerText.trim() || "",
-  });
-
   const handleSave = async () => {
-    if (isEmptyContent()) return;
+    if (!file?.id) return;
 
-    const endpoint = file.isTemp
-      ? `${API}/temp/save`
-      : `${API}/files/save`;
-
-    const res = await fetch(endpoint, {
+    fetch(`${API}/temp/save`, {
       method: "POST",
-      credentials: file.isTemp ? "omit" : "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id: file.id,
         title,
         content: editorRef.current.innerHTML,
       }),
-    });
-
-    const data = await res.json();
-    alert(data.success ? "Saved" : data.message || "Save failed");
+    }).catch(() => { });
   };
 
   return (
@@ -153,74 +136,39 @@ function TextEditor({ file }) {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onBlur={(e) => {
-            const v = e.target.value.trim();
-            if (v === "") {
-              setTitle("Untitled");
-              e.target.value = "Untitled";
-            }
-          }}
           placeholder="Untitled"
-          className="text-2xl font-semibold bg-transparent outline-none px-2 py-1 w-full"
+          className="text-2xl font-semibold outline-none px-2 py-1"
         />
 
         <ul className="flex gap-3 items-center shrink-0">
-          {/* TEMP CODE (only for temp files) */}
-          {tempCode && (
+          {/* TEMP CODE — KEEP HERE */}
+          {file?.isTemp && file?.id && (
             <li className="flex items-center gap-1 px-3 py-1 rounded-lg border border-orange-300 bg-orange-50 text-orange-700 text-sm font-mono">
               <span className="opacity-70">Code:</span>
-              <span className="font-semibold tracking-widest">{tempCode}</span>
+              <span className="font-semibold tracking-widest">{file.id}</span>
             </li>
           )}
 
           {/* DOWNLOAD */}
           <li className="relative shrink-0">
             <button
-              onClick={toggleMenu}
-              className="p-2 hover:bg-sky-300 focus:bg-sky-300 rounded-2xl shrink-0"
+              onClick={() => setOpenMenu(true)}
+              className="p-2 hover:bg-sky-300 rounded-2xl"
             >
-              <img src={DownloadIcon} className="w-6 h-6 shrink-0" />
+              <img src={DownloadIcon} className="w-6 h-6" />
             </button>
-
-            {openMenu && (
-              <div className="absolute flex flex-row justify-evenly top-12 right-0 bg-white border shadow rounded z-50">
-                <button
-                  onClick={() => {
-                    doDownload("pdf");
-                    setOpenMenu(false);
-                  }}
-                  className="p-3 hover:bg-sky-400 hover:text-white hover:font-bold"
-                >
-                  PDF
-                </button>
-                <button
-                  onClick={() => {
-                    doDownload("docx");
-                    setOpenMenu(false);
-                  }}
-                  className="p-3 hover:bg-sky-400 hover:text-white hover:font-bold"
-                >
-                  DOCX
-                </button>
-              </div>
-            )}
           </li>
-          {/* Link Copy button */}
-          <button
-            title="copy link"
-            className="p-2 hover:bg-gray-100 rounded-xl shrink-0"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(window.location.href);
-                alert("Link copied to clipboard");
-              } catch {
-                alert("Failed to copy link");
-              }
-            }}
-          >
-            <img src={LinkIcon} className="w-6 h-6 shrink-0" alt="copy link" />
-          </button>
 
+          {/* COPY LINK */}
+          <button
+            onClick={async () => {
+              await navigator.clipboard.writeText(window.location.href);
+              alert("Link copied");
+            }}
+            className="p-2 hover:bg-gray-100 rounded-xl"
+          >
+            <img src={LinkIcon} className="w-6 h-6" />
+          </button>
         </ul>
       </header>
 
@@ -239,7 +187,6 @@ function TextEditor({ file }) {
               e.preventDefault();
             }
           }}
-          onInput={checkEmpty}
           className="bg-whitesmoke w-full h-full p-6 pb-28 overflow-y-auto leading-relaxed"
           style={{ outline: "none" }}
         />

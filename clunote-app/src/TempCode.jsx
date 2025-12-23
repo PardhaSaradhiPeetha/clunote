@@ -2,118 +2,87 @@ import { useState } from "react";
 
 const API = import.meta.env.VITE_API_URL;
 
-export default function TempCode({
-    onOpenFile,
-    onLogin,
-    onCancel,
-    isLoggedIn,
-}) {
+export default function TempCode({ onOpenFile, onLogin, onCancel, isLoggedIn }) {
     const [code, setCode] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
-    async function handleSubmit() {
-        if (code.length !== 6) {
-            setError("Enter a 6-digit code");
-            return;
-        }
+    const openTemp = async () => {
+        if (code.length !== 6) return setError("Enter 6-digit code");
 
         setLoading(true);
         setError("");
 
         try {
             const res = await fetch(`${API}/temp/${code}`);
-            if (!res.ok) throw new Error("Invalid or expired code");
-
             const data = await res.json();
 
-            if (!data.success) {
-                throw new Error("Invalid or expired code");
-            }
+            if (!data.success) throw new Error();
 
-            //put code in URL
+            // update URL
             window.history.pushState({}, "", `/temp/${code}`);
 
             onOpenFile({
-                id: data.file.temp_public_id,
+                id: code,
                 title: data.file.title,
                 content: data.file.content,
                 isTemp: true,
-                expiresAt: data.file.expires_at,
             });
-        } catch (err) {
-            setError(err.message);
+        } catch {
+            setError("Invalid or expired code");
         } finally {
             setLoading(false);
-        }
-    }
-
-    const handleKeyDown = (e) => {
-        if (e.key === "Enter") {
-            handleSubmit();
         }
     };
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
             <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
-                {/* Header */}
-                <div className="mb-5 text-center">
-                    <h2 className="text-lg font-semibold text-gray-900">
-                        Open temporary file
-                    </h2>
-                    <p className="mt-1 text-sm text-gray-500">
-                        Enter the 6-digit access code
-                    </p>
-                </div>
+                <h2 className="mb-1 text-center text-lg font-semibold">
+                    Open temporary file
+                </h2>
+                <p className="mb-4 text-center text-sm text-gray-500">
+                    Enter the 6-digit access code
+                </p>
 
-                {/* Input */}
                 <input
                     value={code}
                     onChange={(e) =>
-                        setCode(e.target.value.toUpperCase().slice(0, 6))
+                        setCode(e.target.value.toLowerCase().slice(0, 6))
                     }
-                    onKeyDown={handleKeyDown}
-                    placeholder="ABC123"
+                    onKeyDown={(e) => e.key === "Enter" && openTemp()}
+                    placeholder="abc123"
                     disabled={loading}
                     autoFocus
-                    className="mb-3 w-full rounded-lg border border-gray-300 px-4 py-3 text-center font-mono text-lg tracking-widest focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-gray-50"
+                    className="mb-3 w-full rounded-lg border px-4 py-3 text-center font-mono tracking-widest"
                 />
 
-                {/* Error */}
                 {error && (
-                    <p className="mb-3 text-center text-sm text-red-600">
-                        {error}
-                    </p>
+                    <p className="mb-3 text-center text-sm text-red-600">{error}</p>
                 )}
 
-                {/* Primary action */}
                 <button
-                    onClick={handleSubmit}
+                    onClick={openTemp}
                     disabled={loading || code.length !== 6}
-                    className={`mb-4 w-full rounded-lg py-3 text-sm font-medium transition
-          ${loading || code.length !== 6
-                            ? "cursor-not-allowed bg-gray-200 text-gray-400"
-                            : "bg-blue-600 text-white hover:bg-blue-700"
-                        }`}
+                    className="mb-4 w-full rounded-lg py-2 text-sm bg-blue-600 text-white disabled:bg-gray-200 disabled:text-gray-400"
                 >
-                    {loading ? "Opening…" : "Open file"}
+                    {loading ? "Opening…" : "Open"}
                 </button>
 
-                {/* Secondary actions */}
                 <div className="flex gap-2">
                     {!isLoggedIn && (
                         <button
                             onClick={onLogin}
-                            className="flex-1 rounded-lg border border-blue-600 py-2 text-sm text-blue-600 hover:bg-blue-50"
+                            className="flex-1 rounded-lg border py-2 text-sm hover:bg-gray-50"
                         >
                             Login
                         </button>
                     )}
 
+                    {/* Cancel closes modal */}
                     <button
                         onClick={onCancel}
-                        className="flex-1 rounded-lg border border-gray-300 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                        className="flex-1 rounded-lg border py-2 text-sm hover:bg-gray-50"
                     >
                         Cancel
                     </button>

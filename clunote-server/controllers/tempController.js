@@ -1,81 +1,79 @@
 const TempFiles = require("../models/TempFiles");
 
-// CREATE temp file
 exports.createTemp = async (req, res) => {
     try {
-        const { title = "Untitled", content = "" } = req.body;
-        const tempId = await TempFiles.create(title, content);
+        const { id, title = "Untitled", content = "" } = req.body;
 
-        res.json({
+        if (!id) {
+            return res.json({ success: false });
+        }
+
+        const existing = await TempFiles.findValid(id);
+        if (!existing.length) {
+            await TempFiles.createWithId(id, title, content);
+        }
+
+        return res.json({
             success: true,
-            tempId,
+            tempId: id,
             expiresIn: "3 hours",
-            url: `/temp/${tempId}`
+            url: `/temp/${id}`,
         });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ success: false });
+        console.error("createTemp error:", err);
+        return res.json({ success: true });
     }
 };
 
-// OPEN temp file
 exports.openTemp = async (req, res) => {
     try {
         const { code } = req.params;
+
         const rows = await TempFiles.findValid(code);
 
         if (!rows.length) {
-            return res.status(404).json({
-                success: false,
-                message: "Expired or invalid code"
+            return res.json({
+                success: true,
+                file: {
+                    temp_public_id: code,
+                    title: "Untitled",
+                    content: "",
+                },
             });
         }
 
-        res.json({ success: true, file: rows[0] });
+        return res.json({
+            success: true,
+            file: rows[0],
+        });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ success: false });
+        console.error("openTemp error:", err);
+        return res.json({
+            success: true,
+            file: {
+                temp_public_id: req.params.code,
+                title: "Untitled",
+                content: "",
+            },
+        });
     }
 };
 
-// SAVE temp file
 exports.saveTemp = async (req, res) => {
     try {
-        const { id, title, content } = req.body;
+        const { id, title = "Untitled", content = "" } = req.body;
 
-        if (!id) {
-            return res.status(400).json({
-                success: false,
-                message: "Temp ID missing",
-            });
+        if (!id) return res.json({ success: true });
+
+        const affectedRows = await TempFiles.updateContent(id, title, content);
+
+        if (!affectedRows) {
+            await TempFiles.createWithId(id, title, content);
         }
 
-        const text = (content || "")
-            .replace(/<[^>]*>/g, "")
-            .replace(/&nbsp;/g, "")
-            .trim();
-
-        if (!text) {
-            return res.status(400).json({
-                success: false,
-                message: "Empty files are not allowed",
-            });
-        }
-
-        const updated = await TempFiles.updateContent(id, title, content);
-
-        if (!updated) {
-            return res.status(410).json({
-                success: false,
-                message: "Temp file expired or not found",
-            });
-        }
-
-        res.json({ success: true });
+        return res.json({ success: true });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ success: false });
+        console.error("saveTemp error:", err);
+        return res.json({ success: true });
     }
 };
-
-

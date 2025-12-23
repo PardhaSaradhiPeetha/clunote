@@ -6,6 +6,7 @@ import CloudSync from "./assets/cloud-sync.svg";
 import UserIcon from "./assets/user.svg";
 import InfoIcon from "./assets/info.svg";
 import NewNote from "./assets/notebook-pen.svg";
+import CodeIcon from "./assets/code-icon.svg";
 import Notes from "./assets/file.svg";
 import Folders from "./assets/folders.svg";
 
@@ -49,9 +50,9 @@ function Layout() {
         return (
           <TempCode
             isLoggedIn={isLoggedIn}
-            onCancel={() => resetEditor()}
             onLogin={() => setActiveComponent("login/signup")}
             onOpenFile={(file) => openEditor(file, { temp: true })}
+            onCancel={() => setActiveComponent("openFile")}
           />
         );
 
@@ -68,7 +69,7 @@ function Layout() {
               } finally {
                 localStorage.removeItem("clunote_user");
                 setUser(null);
-                resetEditor();
+                openNewTempEditor();
               }
             }}
           />
@@ -131,19 +132,35 @@ function Layout() {
     }
   };
 
-  const resetEditor = () => {
-    window.history.replaceState({}, "", "/");
-    setOpenedFile(null);
-  };
+  const openEditor = (file, { temp } = {}) => {
+    const isTempFile = temp ?? file?.isTemp ?? false;
 
-  const openEditor = (file, { temp = false } = {}) => {
-    if (temp) {
-      window.history.pushState({}, "", `/temp/${file.id}`);
+    if (isTempFile && file?.id) {
+      window.history.replaceState({}, "", `/temp/${file.id}`);
     } else {
-      window.history.pushState({}, "", "/");
+      window.history.replaceState({}, "", "/");
     }
 
-    setOpenedFile({ ...file, isTemp: temp });
+    setOpenedFile({
+      ...file,
+      isTemp: isTempFile,
+    });
+
+    setActiveComponent("openFile");
+  };
+
+  const openNewTempEditor = () => {
+    const id = Math.random().toString(36).slice(2, 8);
+
+    window.history.replaceState({}, "", `/temp/${id}`);
+
+    setOpenedFile({
+      id,
+      title: "Untitled",
+      content: "",
+      isTemp: true,
+    });
+
     setActiveComponent("openFile");
   };
 
@@ -164,288 +181,257 @@ function Layout() {
         localStorage.removeItem("clunote_user");
       });
   }, []);
+
+  useEffect(() => {
+    if (openedFile) return;
+
+    if (isLoggedIn) {
+      openEditor({
+        id: null,
+        title: "Untitled",
+        content: "",
+      });
+    } else {
+      openNewTempEditor();
+    }
+  }, [isLoggedIn, openedFile]);
+
   useEffect(() => {
     const handlePath = () => {
-      const path = window.location.pathname;
-      if (path === "/" && !openedFile) {
-        (async () => {
-          const res = await fetch(`${API}/temp`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              title: "Untitled",
-              content: "",
-            }),
-          });
-
-          const data = await res.json();
-          if (!data.success) return;
-
-          openEditor(
-            { id: data.tempId, title: "Untitled", content: "" },
-            { temp: true }
-          );
-        })();
-        return;
-      }
-
-      const match = path.match(/^\/temp\/([a-z0-9]{6})$/i);
+      const match = window.location.pathname.match(/^\/temp\/([a-z0-9]{6})$/i);
       if (!match) return;
 
-      const code = match[1];
+      // if editor already owns this temp → DO NOTHING
+      if (openedFile?.isTemp && openedFile.id === match[1]) return;
 
-      if (openedFile?.isTemp && openedFile.id === code) return;
-
-      fetch(`${API}/temp/${code}`)
+      fetch(`${API}/temp/${match[1]}`)
         .then(res => res.json())
         .then(data => {
-          if (!data.success) {
-            alert("Temp file expired");
-            resetEditor();
+          if (!data) {
+            openNewTempEditor(); // silent fallback
             return;
           }
 
-          setOpenedFile({
-            id: code,
-            title: data.file.title,
-            content: data.file.content,
-            isTemp: true,
-          });
-
-          setActiveComponent("openFile");
+          openEditor(
+            {
+              id: match[1],
+              title: data.file.title,
+              content: data.file.content,
+            },
+            { temp: true }
+          );
         })
-        .catch(() => {
-          alert("Failed to load temp file");
-          resetEditor();
-        });
+        .catch(openNewTempEditor);
     };
 
     handlePath();
     window.addEventListener("popstate", handlePath);
     return () => window.removeEventListener("popstate", handlePath);
-  }, [openedFile]);
+  }, []);
 
 
-return (
-  <section className="flex h-screen bg-gray-50 overflow-hidden">
-    {/* Sidebar Menu */}
-    <div
-      className={`Side-Menu border-r border-gray-200 p-4 flex flex-col gap-10 transition-all duration-500 ease-in-out ${isMenuOpen ? "w-64" : "w-20"
-        }`}
-    >
-      <div className="Menu-Header flex flex-row justify-between items-center min-h-12">
-        <p
-          className={`text-2xl py-2 font-bold text-gray-800 transition-all duration-500 ease-in-out ${isMenuOpen
-            ? "opacity-100 w-auto scale-100"
-            : "opacity-0 w-0 scale-95"
-            }`}
-        >
-          clunote
-        </p>
-        <button
-          className="bg-none px-3 rounded-lg transition-colors duration-300 shrink-0 hover:cursor-pointer"
-          onClick={toggleMenu}
-        >
-          <img
-            src={isMenuOpen ? PanelClose : PanelOpen}
-            alt={isMenuOpen ? "Close panel" : "Open panel"}
-            className="opacity-80 w-6 h-6 transition-transform duration-500 ease-in-out"
-          />
-        </button>
-      </div>
+  return (
+    <section className="flex h-screen bg-gray-50 overflow-hidden">
+      {/* Sidebar Menu */}
+      <div
+        className={`Side-Menu border-r border-gray-200 p-4 flex flex-col gap-10 transition-all duration-500 ease-in-out ${isMenuOpen ? "w-44" : "w-20"
+          }`}
+      >
+        <div className="Menu-Header flex flex-row justify-between items-center min-h-12">
+          <p
+            className={`text-2xl py-2 font-bold text-gray-800 transition-all duration-500 ease-in-out ${isMenuOpen
+              ? "opacity-100 w-auto scale-100"
+              : "opacity-0 w-0 scale-95"
+              }`}
+          >
+            clunote
+          </p>
+          <button
+            className="bg-none px-3 rounded-lg transition-colors duration-300 shrink-0 hover:cursor-pointer"
+            onClick={toggleMenu}
+          >
+            <img
+              src={isMenuOpen ? PanelClose : PanelOpen}
+              alt={isMenuOpen ? "Close panel" : "Open panel"}
+              className="opacity-80 w-6 h-6 transition-transform duration-500 ease-in-out"
+            />
+          </button>
+        </div>
 
-      <div className="Menu-Buttons flex flex-col justify-center gap-2">
-        <button
-          className={`p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group `}
-          onClick={async () => {
-            setSelectedFolderId(null);
-            setSelectedFolderName("");
+        <div className="Menu-Buttons flex flex-col justify-center gap-2">
+          <button
+            className="p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group"
+            onClick={() => {
+              setSelectedFolderId(null);
+              setSelectedFolderName("");
 
-            // Guest → auto-create temp file
-            if (!isLoggedIn) {
-              const res = await fetch(`${API}/temp`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+              if (isLoggedIn) {
+                openEditor({
+                  id: null,
                   title: "Untitled",
                   content: "",
-                }),
-              });
-
-              const data = await res.json();
-              if (!data.success) return alert("Failed to create temp file");
-
-              openEditor(
-                { id: data.tempId, title: "Untitled", content: "" },
-                { temp: true }
-              );
-              return;
-            }
-
-            openEditor({
-              id: null,
-              title: "Untitled",
-              content: "",
-            });
-          }}
-        >
-
-          <img
-            src={NewNote}
-            alt="New Note"
-            className="opacity-80 w-6 h-6 shrink-0"
-          />
-          <h2
-            className={`font-medium transition-all duration-500 ease-in-out ${isMenuOpen ? "opacity-100 w-auto ml-0" : "opacity-0 w-0 -ml-6"
-              }`}
+                });
+              } else {
+                openNewTempEditor();
+              }
+            }}
           >
-            New
-          </h2>
-        </button>
-        <button
-          className="p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group"
-          onClick={() => setActiveComponent("temp-code")}
-        >
-          <img
-            src={Notes}   // or a new open icon if you want
-            className="opacity-80 w-6 h-6 shrink-0"
-          />
-          <h2
-            className={`font-medium transition-all duration-500 ease-in-out ${isMenuOpen ? "opacity-100 w-auto ml-0" : "opacity-0 w-0 -ml-6"
-              }`}
+            <img
+              src={NewNote}
+              alt="New Note"
+              className="opacity-80 w-6 h-6 shrink-0"
+            />
+            <h2
+              className={`font-medium transition-all duration-500 ease-in-out ${isMenuOpen ? "opacity-100 w-auto ml-0" : "opacity-0 w-0 -ml-6"
+                }`}
+            >
+              New
+            </h2>
+          </button>
+          <button
+            className="p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group"
+            onClick={() => setActiveComponent("temp-code")}
           >
-            Open
-          </h2>
-        </button>
-        <button
-          disabled={!isLoggedIn}
-          onClick={() => {
-            if (!isLoggedIn) return;
-            setSelectedFolderId(null);
-            setSelectedFolderName("");
-            setActiveComponent("files");
-          }}
-          className={`p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group
+            <img
+              src={CodeIcon}   // or a new open icon if you want
+              className="opacity-80 w-6 h-6 shrink-0"
+            />
+            <h2
+              className={`font-medium transition-all duration-500 ease-in-out ${isMenuOpen ? "opacity-100 w-auto ml-0" : "opacity-0 w-0 -ml-6"
+                }`}
+            >
+              Open
+            </h2>
+          </button>
+          <button
+            disabled={!isLoggedIn}
+            onClick={() => {
+              if (!isLoggedIn) return;
+              setSelectedFolderId(null);
+              setSelectedFolderName("");
+              setActiveComponent("files");
+            }}
+            className={`p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group
             ${activeComponent === "files"
-              ? "bg-blue-50 border-blue-100 text-blue-600"
-              : "hover:bg-blue-50 hover:border-blue-100 text-gray-700"}
+                ? "bg-blue-50 border-blue-100 text-blue-600"
+                : "hover:bg-blue-50 hover:border-blue-100 text-gray-700"}
             ${!isLoggedIn ? "opacity-40 cursor-not-allowed hover:bg-transparent" : ""}
           `}
-        >
-          <img
-            src={Notes}
-            alt="Notes"
-            className="opacity-80 w-6 h-6 shrink-0"
-          />
-          <h2
-            className={`font-medium transition-all duration-500 ease-in-out ${isMenuOpen ? "opacity-100 w-auto ml-0" : "opacity-0 w-0 -ml-6"
-              }`}
           >
-            Files
-          </h2>
-        </button>
+            <img
+              src={Notes}
+              alt="Notes"
+              className="opacity-80 w-6 h-6 shrink-0"
+            />
+            <h2
+              className={`font-medium transition-all duration-500 ease-in-out ${isMenuOpen ? "opacity-100 w-auto ml-0" : "opacity-0 w-0 -ml-6"
+                }`}
+            >
+              Files
+            </h2>
+          </button>
 
-        <button
-          disabled={!isLoggedIn}
-          onClick={() => {
-            if (!isLoggedIn) return;
-            setActiveComponent("folders");
-          }}
-          className={`p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group
+          <button
+            disabled={!isLoggedIn}
+            onClick={() => {
+              if (!isLoggedIn) return;
+              setActiveComponent("folders");
+            }}
+            className={`p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group
             ${activeComponent === "folders"
-              ? "bg-blue-50 border-blue-100 text-blue-600"
-              : "hover:bg-blue-50 hover:border-blue-100 text-gray-700"}
+                ? "bg-blue-50 border-blue-100 text-blue-600"
+                : "hover:bg-blue-50 hover:border-blue-100 text-gray-700"}
             ${!isLoggedIn ? "opacity-40 cursor-not-allowed hover:bg-transparent" : ""}
           `}
-        >
-          <img
-            src={Folders}
-            alt="Folders"
-            className="opacity-80 w-6 h-6 shrink-0"
-          />
-          <h2
-            className={`font-medium transition-all duration-500 ease-in-out ${isMenuOpen ? "opacity-100 w-auto ml-0" : "opacity-0 w-0 -ml-6"
-              }`}
           >
-            Folders
-          </h2>
-        </button>
+            <img
+              src={Folders}
+              alt="Folders"
+              className="opacity-80 w-6 h-6 shrink-0"
+            />
+            <h2
+              className={`font-medium transition-all duration-500 ease-in-out ${isMenuOpen ? "opacity-100 w-auto ml-0" : "opacity-0 w-0 -ml-6"
+                }`}
+            >
+              Folders
+            </h2>
+          </button>
 
-      </div>
-    </div>
-
-    {/* Main Content Area */}
-    <div className="flex-1 flex flex-col">
-      <header className="bg-sky-200 border-b border-gray-200 px-8 py-2 flex items-center justify-between shadow-sm">
-        <div className="inline-flex items-center gap-2 text-3xl font-bold text-gray-800">
-          <img src="../favicon.png" alt="logo" className="h-9 w-9" />
-          <span>clunote</span>
         </div>
-        <ul className="list-style-none p-1 flex flex-row items-center gap-4">
-          <li>
-            <div
-              title={isLoggedIn ? "Cloud connected" : "Temp User"}
-              className="relative w-11 h-11 flex items-center justify-center rounded-full select-none pointer-events-none"
-            >
-              <span
-                className={`cloud-ring ${isLoggedIn ? "green" : "orange"}`}
-              />
+      </div>
 
-              <img
-                src={CloudSync}
-                alt=""
-                className="relative z-10 w-6 h-6"
-              />
-            </div>
-          </li>
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col">
+        <header className="bg-sky-200 border-b border-gray-200 px-8 py-2 flex items-center justify-between shadow-sm">
+          <div className="inline-flex items-center gap-2 text-3xl font-bold text-gray-800">
+            <img src="../favicon.png" alt="logo" className="h-9 w-9" />
+            <span>clunote</span>
+          </div>
+          <ul className="list-style-none p-1 flex flex-row items-center gap-4">
+            <li>
+              <div
+                title={isLoggedIn ? "Cloud connected" : "Temp User"}
+                className="relative w-11 h-11 flex items-center justify-center rounded-full select-none pointer-events-none"
+              >
+                <span
+                  className={`cloud-ring ${isLoggedIn ? "green" : "orange"}`}
+                />
 
-          <li>
-            <button
-              onClick={() => {
-                if (isLoggedIn) {
-                  setActiveComponent("profile");
-                } else {
-                  setActiveComponent("login/signup");
-                }
-              }}
-              title={isLoggedIn ? user?.username : "Login"}
-              className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
-            >
-              {isLoggedIn ? (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white">
-                  {user?.username?.[0]?.toUpperCase() || "?"}
-                </span>
-              ) : (
                 <img
-                  src={UserIcon}
-                  alt="User profile"
+                  src={CloudSync}
+                  alt=""
+                  className="relative z-10 w-6 h-6"
+                />
+              </div>
+            </li>
+
+            <li>
+              <button
+                onClick={() => {
+                  if (isLoggedIn) {
+                    setActiveComponent("profile");
+                  } else {
+                    setActiveComponent("login/signup");
+                  }
+                }}
+                title={isLoggedIn ? user?.username : "Login"}
+                className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
+              >
+                {isLoggedIn ? (
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white">
+                    {user?.username?.[0]?.toUpperCase() || "?"}
+                  </span>
+                ) : (
+                  <img
+                    src={UserIcon}
+                    alt="User profile"
+                    className="opacity-70 w-6 h-6"
+                  />
+                )}
+              </button>
+            </li>
+
+            <li>
+              <button
+                className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                onClick={() => setActiveComponent("info")}
+              >
+                <img
+                  src={InfoIcon}
+                  alt="Information"
                   className="opacity-70 w-6 h-6"
                 />
-              )}
-            </button>
-          </li>
+              </button>
+            </li>
+          </ul>
+        </header>
 
-          <li>
-            <button
-              className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
-              onClick={() => setActiveComponent("info")}
-            >
-              <img
-                src={InfoIcon}
-                alt="Information"
-                className="opacity-70 w-6 h-6"
-              />
-            </button>
-          </li>
-        </ul>
-      </header>
-
-      <main className="p-2 w-full h-full flex flex-col overflow-hidden">
-        {renderActiveComponent()}
-      </main>
-    </div>
-  </section>
-);
+        <main className="p-2 w-full h-full flex flex-col overflow-hidden">
+          {renderActiveComponent()}
+        </main>
+      </div>
+    </section>
+  );
 }
 
 export default Layout;
