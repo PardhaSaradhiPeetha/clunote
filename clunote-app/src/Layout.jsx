@@ -24,7 +24,7 @@ const API = import.meta.env.VITE_API_URL;
 
 function Layout() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [activeComponent, setActiveComponent] = useState(null);
+  const [activeComponent, setActiveComponent] = useState('files');
   const [selectedFolderId, setSelectedFolderId] = useState(null);
   const [selectedFolderName, setSelectedFolderName] = useState("");
   const [openedFile, setOpenedFile] = useState(null);
@@ -96,23 +96,30 @@ function Layout() {
       case "info":
         return <InfoPage />;
       case "files":
-        return (
+        return isLoggedIn ? (
           <FilesList
-            allFilesMode={true}
-            onOpenFile={(file) => openEditor(file)}
-          />
-        );
+            onFileOpen={async (file) => {
+              const res = await fetch(`${API}/files/${file.id}`, {
+                credentials: "include",
+              });
 
-      case "folderFiles": // SPECIFIC FOLDER mode
+              if (!res.ok) return;
+
+              const fullFile = await res.json();
+              openEditor(fullFile);
+            }}
+          />
+        ) : null;
+
+      case "folderFiles":
         return (
           <FilesList
             folderId={selectedFolderId}
             folderName={selectedFolderName}
-            allFilesMode={false}
-            onOpenFile={(file) => openEditor(file)}
+            onFileOpen={(file) => openEditor(file)}
           />
         );
-
+        
       case "folders":
         return (
           <FoldersList
@@ -132,18 +139,44 @@ function Layout() {
     }
   };
 
-  const openEditor = (file, { temp } = {}) => {
-    const isTempFile = temp ?? file?.isTemp ?? false;
+  const openEditor = async (file, { temp } = {}) => {
+    const isTemp = temp === true || file?.isTemp === true;
 
-    if (isTempFile && file?.id) {
+    if (isTemp && file?.id) {
       window.history.replaceState({}, "", `/temp/${file.id}`);
     } else {
-      window.history.replaceState({}, "", "/");
+      if (window.location.pathname.startsWith("/temp")) {
+        window.history.replaceState({}, "", "/");
+      }
+    }
+
+    if (isTemp && file?.id) {
+      const res = await fetch(`${API}/temp/${file.id}`);
+      if (!res.ok) return;
+
+      const data = await res.json();
+      file = {
+        id: file.id,
+        title: data.file.title,
+        content: data.file.content,
+      };
+    } else {
+      const res = await fetch(`${API}/files/${file.id}`, {
+        credentials: "include",
+      });
+      if (!res.ok) return;
+
+      const data = await res.json();
+      file = {
+        id: data.file_id,
+        title: data.title,
+        content: data.content,
+      };
     }
 
     setOpenedFile({
       ...file,
-      isTemp: isTempFile,
+      isTemp,
     });
 
     setActiveComponent("openFile");
@@ -171,6 +204,7 @@ function Layout() {
         if (data.success) {
           setUser(data.user);
           localStorage.setItem("clunote_user", JSON.stringify(data.user));
+          setActiveComponent("files"); 
         } else {
           setUser(null);
           localStorage.removeItem("clunote_user");

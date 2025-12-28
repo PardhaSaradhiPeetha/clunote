@@ -116,16 +116,23 @@ function TextEditor({ file }) {
   }, []);
 
   const handleSave = async () => {
-    if (!file?.id) return;
+    if (!editorRef.current) return;
 
-    fetch(`${API}/temp/save`, {
+    const payload = {
+      id: file?.isTemp ? null : file?.id,
+      title,
+      content: editorRef.current.innerHTML,
+    };
+
+    const url = file?.isTemp
+      ? `${API}/temp/save`
+      : `${API}/files/save`;
+
+    fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: file.id,
-        title,
-        content: editorRef.current.innerHTML,
-      }),
+      credentials: "include",
+      body: JSON.stringify(payload),
     }).catch(() => { });
   };
 

@@ -27,16 +27,19 @@ function FilesList({ folderId, folderName, onFileOpen }) {
         return res.json();
       })
       .then((data) => {
+        console.log("FILES API RESPONSE:", data);
+
         const mapped = data.map((file) => ({
           id: file.file_id,
-          name: file.title,
+          title: file.title,
           createdAt: new Date(file.created_at),
         }));
 
+        console.log("MAPPED FILES:", mapped);
         setFiles(mapped);
       })
       .catch(console.error);
-  }, [folderId]);
+  }, [folderId,document.cookie]);
 
   const confirmDelete = (file) => {
     setDeleteTarget(file);
@@ -64,11 +67,10 @@ function FilesList({ folderId, folderName, onFileOpen }) {
     const isRecent = Date.now() - file.createdAt.getTime() < ONE_DAY;
 
     return (
-      file.name.toLowerCase().includes(search.toLowerCase()) &&
+      file.title.toLowerCase().includes(search.toLowerCase()) &&
       (filter !== "recent" || isRecent)
     );
   });
-
 
 
   return (
@@ -112,7 +114,7 @@ function FilesList({ folderId, folderName, onFileOpen }) {
               <img src={FileIcon} alt="File" className="w-8 h-8" />
 
               <div>
-                <h3 className="font-medium">{file.name}</h3>
+                <h3 className="font-medium">{file.title}</h3>
                 <p className="text-sm text-gray-600">
                   {file.createdAt.toLocaleDateString()}
                 </p>
@@ -147,7 +149,7 @@ function FilesList({ folderId, folderName, onFileOpen }) {
       {/* DELETE POPUP */}
       <DeleteConfirm
         show={showDelete}
-        title={deleteTarget?.name}
+        title={deleteTarget?.title}
         onCancel={() => {
           setShowDelete(false);
           setDeleteTarget(null);
