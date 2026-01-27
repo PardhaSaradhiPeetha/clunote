@@ -1,7 +1,11 @@
 const express = require("express");
 const router = express.Router();
 
-const { requireAuth } = require("../middleware/authMiddleware");
+const {
+    verifyToken,
+    requireAuth,
+} = require("../middleware/authMiddleware");
+
 const {
     saveFile,
     getFiles,
@@ -9,7 +13,9 @@ const {
     deleteFile,
 } = require("../controllers/fileController");
 
-router.use(requireAuth);
+router.use(verifyToken);   // attach req.user
+router.use(requireAuth);   // block if not logged in
+
 router.get("/", getFiles);
 router.get("/:id", openFile);
 router.post("/save", saveFile);

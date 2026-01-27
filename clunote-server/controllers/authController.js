@@ -15,7 +15,7 @@ exports.registerUser = async (req, res) => {
         const hashed = await bcrypt.hash(password, 10);
 
         const newUser = await User.create({
-            username, // FIXED
+            username, 
             email,
             password: hashed,
         });
@@ -60,7 +60,6 @@ exports.loginUser = async (req, res) => {
         if (!match)
             return res.json({ success: false, message: "Invalid credentials" });
 
-        // Update lastLogin field
         user.lastLogin = Date.now();
         await user.save();
 
@@ -146,7 +145,10 @@ exports.changePassword = async (req, res) => {
 exports.getUserProfile = async (req, res) => {
     try {
         if (!req.user) {
-            return res.json({ success: false });
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized",
+            });
         }
 
         const user = await User.findById(req.user.id).select(
@@ -154,7 +156,10 @@ exports.getUserProfile = async (req, res) => {
         );
 
         if (!user) {
-            return res.json({ success: false });
+            return res.status(401).json({
+                success: false,
+                message: "User not found",
+            });
         }
 
         return res.json({
@@ -163,7 +168,7 @@ exports.getUserProfile = async (req, res) => {
         });
     } catch (err) {
         console.error("Get profile error:", err);
-        return res.json({ success: false });
+        return res.status(500).json({ success: false });
     }
 };
 

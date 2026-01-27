@@ -3,6 +3,9 @@ node_modules/
 clunote-app/node_modules/
 clunote-server/node_modules/
 
+.env 
+*.env 
+
 # Build output (frontend)
 clunote-app/dist/
 clunote-app/dist-ssr/

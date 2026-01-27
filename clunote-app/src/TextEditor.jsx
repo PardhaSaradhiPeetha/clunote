@@ -9,14 +9,46 @@ import CutIcon from "./assets/cut.svg";
 import PasteIcon from "./assets/clipboard.svg";
 import SaveToCloud from "./assets/cloud-check.svg";
 
-import { downloadPDF, downloadDocx } from "./documentConverter";
+import html2pdf from "html2pdf.js";
+import { saveAs } from "file-saver";
+
+async function downloadPDF(htmlNode, title = "Untitled") {
+  const container = document.createElement("div");
+  container.style.cssText =
+    "background:#fff;padding:12px;box-sizing:border-box;";
+  container.appendChild(htmlNode.cloneNode(true));
+  document.body.appendChild(container);
+
+  const blob = await html2pdf()
+    .from(container)
+    .set({
+      margin: 10,
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: "mm", format: "a4" },
+    })
+    .outputPdf("blob");
+
+  document.body.removeChild(container);
+
+  saveAs(
+    new Blob([blob], { type: "application/pdf" }),
+    `${title}.pdf`
+  );
+}
 
 const API = import.meta.env.VITE_API_URL;
 
-function TextEditor({ file }) {
+function TextEditor({ file,user }) {
+  const isTemp = !user;
+  const tempId =
+    isTemp && window.location.pathname.startsWith("/temp/")
+      ? window.location.pathname.split("/temp/")[1]
+      : null;
+
+  const [saved, setSaved] = useState(false);
+
   const editorRef = useRef(null);
   const [title, setTitle] = useState("Untitled");
-  const [openMenu, setOpenMenu] = useState(false);
   const [fmt, setFmt] = useState({
     bold: false,
     italic: false,
@@ -80,60 +112,53 @@ function TextEditor({ file }) {
 
   }, [file]);
 
-  // Clean paste (strip all formatting)
+
   const handlePaste = (e) => {
     e.preventDefault();
     const text = e.clipboardData?.getData("text/plain") || "";
     run("insertText", text);
   };
 
-  // PDF / DOCX export
-  const doDownload = async (type) => {
-    if (!editorRef.current) return;
-
-    const text = editorRef.current.innerText.trim();
-    if (!text) {
-      alert("Document is empty. Type something before downloading.");
-      return;
-    }
-
-    if (type === "pdf") {
-      await downloadPDF(editorRef.current, title);
-    } else {
-      await downloadDocx(editorRef.current.innerHTML, title);
-    }
-  };
-
-  useEffect(() => {
-    const closeMenu = () => {
-      if (openMenu) setOpenMenu(false);
-    };
-    document.addEventListener("mousedown", closeMenu);
-
-    return () => {
-      document.removeEventListener("mousedown", closeMenu);
-    };
-  }, []);
-
   const handleSave = async () => {
     if (!editorRef.current) return;
 
-    const payload = {
-      id: file?.isTemp ? null : file?.id,
-      title,
-      content: editorRef.current.innerHTML,
-    };
+    const content = editorRef.current.innerHTML;
 
-    const url = file?.isTemp
-      ? `${API}/temp/save`
-      : `${API}/files/save`;
+    try {
+      let res;
 
-    fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify(payload),
-    }).catch(() => { });
+      if (tempId) {
+        res = await fetch(`${API}/temp/save`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: tempId, title, content }),
+        });
+      } else {
+        res = await fetch(`${API}/files/save`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: file.id ?? null,
+            title,
+            content,
+          }),
+        });
+      }
+
+      if (!res.ok) throw new Error("Save failed");
+
+      const data = await res.json();
+
+      // store id once
+      if (!tempId && !file.id && data.id) {
+        file.id = data.id;
+      }
+
+      setSaved(true);
+    } catch {
+      alert("Save failed");
+    }
   };
 
   return (
@@ -142,24 +167,36 @@ function TextEditor({ file }) {
       <header className="bg-white border-b-2 border-gray-400 px-5 py-2 flex items-center justify-between">
         <input
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setSaved(false);
+          }}
           placeholder="Untitled"
           className="text-2xl font-semibold outline-none px-2 py-1"
         />
 
         <ul className="flex gap-3 items-center shrink-0">
-          {/* TEMP CODE — KEEP HERE */}
-          {file?.isTemp && file?.id && (
+          {tempId && (
             <li className="flex items-center gap-1 px-3 py-1 rounded-lg border border-orange-300 bg-orange-50 text-orange-700 text-sm font-mono">
               <span className="opacity-70">Code:</span>
-              <span className="font-semibold tracking-widest">{file.id}</span>
+              <span className="font-semibold tracking-widest">{tempId}</span>
             </li>
           )}
 
           {/* DOWNLOAD */}
           <li className="relative shrink-0">
             <button
-              onClick={() => setOpenMenu(true)}
+              onClick={() => {
+                if (!editorRef.current) return;
+
+                const text = editorRef.current.innerText.trim();
+                if (!text) {
+                  alert("Document is empty. Add content before downloading.");
+                  return;
+                }
+
+                downloadPDF(editorRef.current, title);
+              }}
               className="p-2 hover:bg-sky-300 rounded-2xl"
             >
               <img src={DownloadIcon} className="w-6 h-6" />
@@ -187,6 +224,7 @@ function TextEditor({ file }) {
           ref={editorRef}
           contentEditable
           suppressContentEditableWarning
+          onInput={() => setSaved(false)}
           onPaste={handlePaste}
           onDrop={(e) => e.preventDefault()}
           onBeforeInput={(e) => {
@@ -316,8 +354,13 @@ function TextEditor({ file }) {
 
           {/* Save */}
           <button
-            className="p-2 bg-sky-300 hover:bg-sky-400 rounded-xl shrink-0"
             onClick={handleSave}
+            disabled={saved}
+            className={`p-2 rounded-xl shrink-0 transition-colors
+    ${saved
+                ? "bg-green-500 cursor-default"
+                : "bg-sky-300 hover:bg-sky-400"}
+  `}
           >
             <img src={SaveToCloud} className="w-8 h-8" />
           </button>

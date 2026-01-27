@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 const API = import.meta.env.VITE_API_URL;
 
 export default function ProfileCard({ user, onLogout, onChangePassword }) {
+  if (!user) return null;
+  
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -66,21 +68,12 @@ export default function ProfileCard({ user, onLogout, onChangePassword }) {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 gap-4">
-          <div className="bg-blue-50 rounded-lg p-4 text-center">
-            <p className="text-2xl font-bold text-blue-600">
-              {user.foldersCount ?? 0}
-            </p>
-            <p className="text-xs text-gray-600 mt-1">Folders</p>
-          </div>
-
           <div className="bg-blue-50 rounded-lg p-4 text-center">
             <p className="text-2xl font-bold text-blue-600">
               {user.filesCount ?? 0}
             </p>
             <p className="text-xs text-gray-600 mt-1">Files</p>
           </div>
-        </div>
 
         {/* Actions */}
         {showChangePassword ? (

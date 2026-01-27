@@ -1,18 +1,13 @@
 const Files = require("../models/Files");
 
-const getUserMongoId = (req) => {
-    if (!req.user) return null;
-    return String(req.user._id || req.user.id);
-};
-
 exports.saveFile = async (req, res) => {
     try {
-        const userMongoId = getUserMongoId(req);
-        if (!userMongoId) {
+        const userId = req.user?.id;
+        if (!userId) {
             return res.status(401).json({ success: false });
         }
 
-        const { id, title, content, folderId } = req.body;
+        const { id, title, content } = req.body;
 
         const text = (content || "")
             .replace(/<[^>]*>/g, "")
@@ -29,40 +24,44 @@ exports.saveFile = async (req, res) => {
         if (id && Number.isInteger(Number(id))) {
             const updated = await Files.update(
                 Number(id),
-                userMongoId,
+                userId,
                 title,
                 content
             );
 
             if (!updated) {
-                return res.status(404).json({ success: false });
+                return res.status(404).json({
+                    success: false,
+                    message: "File not found",
+                });
             }
 
-            return res.json({ success: true, type: "permanent" });
+            return res.json({
+                success: true,
+                mode: "update",
+                id: Number(id),
+            });
         }
 
-        await Files.create(
-            userMongoId,
-            folderId || null,
-            title,
-            content
-        );
+        const newId = await Files.create(userId, title, content);
 
-        return res.json({ success: true, type: "permanent" });
+        return res.json({
+            success: true,
+            mode: "create",
+            id: newId,   
+        });
+
     } catch (err) {
-        // IMPORTANT: never let the request die silently
+        console.error("saveFile error:", err);
         return res.status(500).json({ success: false });
     }
 };
 
+
 exports.getFiles = async (req, res) => {
     try {
-        const userMongoId = req.user.id;
-
-        const files = await Files.getAllByUser(userMongoId);
-
-        // ALWAYS return array
-        return res.json(Array.isArray(files) ? files : []);
+        const files = await Files.getAllByUser(req.user.id);
+        return res.json(files);
     } catch {
         return res.json([]);
     }
@@ -70,40 +69,46 @@ exports.getFiles = async (req, res) => {
 
 exports.openFile = async (req, res) => {
     try {
-        const file = await Files.getById(
-            Number(req.params.id),
-            String(req.user.id)
-        );
+        const fileId = Number(req.params.id);
+        if (!fileId) return res.status(400).json(null);
 
+        const file = await Files.getById(fileId, req.user.id);
         if (!file) return res.status(404).json(null);
 
-        res.json({
+        return res.json({
             id: file.file_id,
             title: file.title,
             content: file.content,
         });
     } catch {
-        res.status(500).json(null);
+        return res.status(500).json(null);
     }
 };
 
 exports.deleteFile = async (req, res) => {
     try {
-        const userMongoId = req.user.id;
         const fileId = Number(req.params.id);
 
-        if (!fileId) {
-            return res.status(400).json({ success: false });
+        // 🔒 ABSOLUTE SAFETY
+        if (!Number.isInteger(fileId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid file id",
+            });
         }
 
-        const deleted = await Files.deleteById(fileId, userMongoId);
+        const deleted = await Files.deleteById(fileId, req.user.id);
 
         if (!deleted) {
-            return res.status(404).json({ success: false });
+            return res.status(404).json({
+                success: false,
+                message: "File not found",
+            });
         }
 
         return res.json({ success: true });
-    } catch {
+    } catch (err) {
+        console.error("deleteFile error:", err);
         return res.status(500).json({ success: false });
     }
 };

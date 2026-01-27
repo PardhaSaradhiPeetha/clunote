@@ -1,10 +1,19 @@
 const express = require("express");
 const router = express.Router();
 
-const tempController = require("../controllers/tempController");
+const {
+    createTemp,
+    openTemp,
+    saveTemp,
+} = require("../controllers/tempController");
 
-router.post("/", tempController.createTemp);
-router.post("/save", tempController.saveTemp); 
-router.get("/:code", tempController.openTemp);
+// Create temp file (initial)
+router.post("/", createTemp);
+
+// Open temp file
+router.get("/:code", openTemp);
+
+// Save temp file
+router.post("/save", saveTemp);
 
 module.exports = router;

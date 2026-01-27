@@ -8,12 +8,10 @@ import InfoIcon from "./assets/info.svg";
 import NewNote from "./assets/notebook-pen.svg";
 import CodeIcon from "./assets/code-icon.svg";
 import Notes from "./assets/file.svg";
-import Folders from "./assets/folders.svg";
 
-import TempCode from "./TempCode";
 import TextEditor from "./TextEditor";
-import FoldersList from "./FoldersList";
 import FilesList from "./FilesList";
+import TempCode from "./TempCode";
 
 import LoginSignup from "./LoginSignup";
 import ForgotPassword from "./ForgotPassword";
@@ -24,24 +22,33 @@ const API = import.meta.env.VITE_API_URL;
 
 function Layout() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [activeComponent, setActiveComponent] = useState('files');
-  const [selectedFolderId, setSelectedFolderId] = useState(null);
-  const [selectedFolderName, setSelectedFolderName] = useState("");
+  const [activeComponent, setActiveComponent] = useState("openFile");
   const [openedFile, setOpenedFile] = useState(null);
-  const [user, setUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("clunote_user")) || null;
-    } catch {
-      return null;
-    }
-  });
-
-
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("clunote_user")) || null);
 
   const isLoggedIn = !!user;
 
-  const toggleMenu = () => {
-    setIsMenuOpen(!isMenuOpen);
+  const toggleMenu = () => { setIsMenuOpen(!isMenuOpen); };
+
+  const handleLogout = async () => {
+    setUser(null);
+    localStorage.removeItem("clunote_user");
+
+    const id = Math.random().toString(36).slice(2, 8);
+    window.history.replaceState({}, "", `/temp/${id}`);
+
+    setOpenedFile({
+      id,
+      title: "Untitled",
+      content: "",
+    });
+
+    setActiveComponent("openFile");
+
+    fetch(`${API}/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => { });
   };
 
   const renderActiveComponent = () => {
@@ -51,29 +58,14 @@ function Layout() {
           <TempCode
             isLoggedIn={isLoggedIn}
             onLogin={() => setActiveComponent("login/signup")}
-            onOpenFile={(file) => openEditor(file, { temp: true })}
+            onOpenFile={(file) => openEditor(file)}
             onCancel={() => setActiveComponent("openFile")}
           />
         );
 
       case "profile":
         return (
-          <ProfileCard
-            user={user}
-            onLogout={async () => {
-              try {
-                await fetch(`${API}/auth/logout`, {
-                  method: "POST",
-                  credentials: "include",
-                });
-              } finally {
-                localStorage.removeItem("clunote_user");
-                setUser(null);
-                openNewTempEditor();
-              }
-            }}
-          />
-
+          <ProfileCard user={user} onLogout={handleLogout} />
         );
       case "login/signup":
         return (
@@ -81,10 +73,14 @@ function Layout() {
             onAuthSuccess={(user) => {
               setUser(user);
               localStorage.setItem("clunote_user", JSON.stringify(user));
-              setActiveComponent("profile");
+              window.history.replaceState(
+                {},
+                "",
+                `/user/${user.username}`
+              );
+              setActiveComponent("files");
             }}
 
-            onForgot={() => setActiveComponent("forgot-password")}
           />
         );
       case "forgot-password":
@@ -111,157 +107,104 @@ function Layout() {
           />
         ) : null;
 
-      case "folderFiles":
-        return (
-          <FilesList
-            folderId={selectedFolderId}
-            folderName={selectedFolderName}
-            onFileOpen={(file) => openEditor(file)}
-          />
-        );
-        
-      case "folders":
-        return (
-          <FoldersList
-            onFolderOpen={(folder) => {
-              setSelectedFolderId(folder.id);
-              setSelectedFolderName(folder.name);
-              setActiveComponent("folderFiles");
-            }}
-          />
-        );
-
       case "openFile":
-        return <TextEditor file={openedFile} />;
+        if (!openedFile) return null;
+        return <TextEditor file={openedFile} user={user} />;
+
       default:
         return null;
 
     }
   };
 
-  const openEditor = async (file, { temp } = {}) => {
-    const isTemp = temp === true || file?.isTemp === true;
-
-    if (isTemp && file?.id) {
-      window.history.replaceState({}, "", `/temp/${file.id}`);
-    } else {
-      if (window.location.pathname.startsWith("/temp")) {
-        window.history.replaceState({}, "", "/");
-      }
+  const openEditor = (file) => {
+    let id = file.id;
+    if (!id && !isLoggedIn) {
+      id = Math.random().toString(36).slice(2, 8);
+      window.history.replaceState({}, "", `/temp/${id}`);
     }
-
-    if (isTemp && file?.id) {
-      const res = await fetch(`${API}/temp/${file.id}`);
-      if (!res.ok) return;
-
-      const data = await res.json();
-      file = {
-        id: file.id,
-        title: data.file.title,
-        content: data.file.content,
-      };
-    } else {
-      const res = await fetch(`${API}/files/${file.id}`, {
-        credentials: "include",
-      });
-      if (!res.ok) return;
-
-      const data = await res.json();
-      file = {
-        id: data.file_id,
-        title: data.title,
-        content: data.content,
-      };
-    }
-
-    setOpenedFile({
-      ...file,
-      isTemp,
-    });
-
-    setActiveComponent("openFile");
-  };
-
-  const openNewTempEditor = () => {
-    const id = Math.random().toString(36).slice(2, 8);
-
-    window.history.replaceState({}, "", `/temp/${id}`);
 
     setOpenedFile({
       id,
-      title: "Untitled",
-      content: "",
-      isTemp: true,
+      title: file.title || "Untitled",
+      content: file.content || ""
     });
 
     setActiveComponent("openFile");
   };
 
-  useEffect(() => {
-    fetch(`${API}/auth/me`, { credentials: "include" })
-      .then(res => res.json())
-      .then(data => {
-        if (data.success) {
-          setUser(data.user);
-          localStorage.setItem("clunote_user", JSON.stringify(data.user));
-          setActiveComponent("files"); 
-        } else {
-          setUser(null);
-          localStorage.removeItem("clunote_user");
-        }
-      })
-      .catch(() => {
-        setUser(null);
-        localStorage.removeItem("clunote_user");
-      });
-  }, []);
+  const openNewTempEditor = async () => {
+    if (isLoggedIn && user?.username) {
+      window.history.replaceState({}, "", `/user/${user.username}`);
 
-  useEffect(() => {
-    if (openedFile) return;
-
-    if (isLoggedIn) {
-      openEditor({
+      setOpenedFile({
         id: null,
         title: "Untitled",
         content: "",
       });
-    } else {
-      openNewTempEditor();
+
+      setActiveComponent("openFile");
+      return;
     }
-  }, [isLoggedIn, openedFile]);
+
+    const id = Math.random().toString(36).slice(2, 8);
+    window.history.replaceState({}, "", `/temp/${id}`);
+
+    fetch(`${API}/temp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id,
+        title: "Untitled",
+        content: "",
+      }),
+    }).catch(() => { });
+
+    setOpenedFile({ id, title: "Untitled", content: "" });
+    setActiveComponent("openFile");
+  };
 
   useEffect(() => {
-    const handlePath = () => {
+    if (isLoggedIn) return;
+
+    const loadTemp = async () => {
       const match = window.location.pathname.match(/^\/temp\/([a-z0-9]{6})$/i);
       if (!match) return;
 
-      // if editor already owns this temp → DO NOTHING
-      if (openedFile?.isTemp && openedFile.id === match[1]) return;
+      const id = match[1];
 
-      fetch(`${API}/temp/${match[1]}`)
-        .then(res => res.json())
-        .then(data => {
-          if (!data) {
-            openNewTempEditor(); // silent fallback
-            return;
-          }
+      const res = await fetch(`${API}/temp/${id}`);
+      if (res.status === 404) {
+        await fetch(`${API}/temp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            title: "Untitled",
+            content: "",
+          }),
+        });
 
-          openEditor(
-            {
-              id: match[1],
-              title: data.file.title,
-              content: data.file.content,
-            },
-            { temp: true }
-          );
-        })
-        .catch(openNewTempEditor);
+        setOpenedFile({ id, title: "Untitled", content: "" });
+        setActiveComponent("openFile");
+        return;
+      }
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      setOpenedFile({
+        id,
+        title: data.file.title,
+        content: data.file.content,
+      });
+
+      setActiveComponent("openFile");
     };
 
-    handlePath();
-    window.addEventListener("popstate", handlePath);
-    return () => window.removeEventListener("popstate", handlePath);
-  }, []);
+    loadTemp();
+  }, [isLoggedIn]);
 
 
   return (
@@ -296,19 +239,20 @@ function Layout() {
           <button
             className="p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group"
             onClick={() => {
-              setSelectedFolderId(null);
-              setSelectedFolderName("");
-
-              if (isLoggedIn) {
-                openEditor({
+              if (isLoggedIn && user?.username) {
+                window.history.replaceState({}, "", `/user/${user.username}`);
+                setOpenedFile({
                   id: null,
                   title: "Untitled",
                   content: "",
                 });
+
+                setActiveComponent("openFile");
               } else {
                 openNewTempEditor();
               }
             }}
+
           >
             <img
               src={NewNote}
@@ -327,7 +271,7 @@ function Layout() {
             onClick={() => setActiveComponent("temp-code")}
           >
             <img
-              src={CodeIcon}   // or a new open icon if you want
+              src={CodeIcon}
               className="opacity-80 w-6 h-6 shrink-0"
             />
             <h2
@@ -341,8 +285,6 @@ function Layout() {
             disabled={!isLoggedIn}
             onClick={() => {
               if (!isLoggedIn) return;
-              setSelectedFolderId(null);
-              setSelectedFolderName("");
               setActiveComponent("files");
             }}
             className={`p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group
@@ -364,33 +306,6 @@ function Layout() {
               Files
             </h2>
           </button>
-
-          <button
-            disabled={!isLoggedIn}
-            onClick={() => {
-              if (!isLoggedIn) return;
-              setActiveComponent("folders");
-            }}
-            className={`p-3 rounded-xl flex flex-row items-center gap-3 transition-all duration-300 border border-transparent group
-            ${activeComponent === "folders"
-                ? "bg-blue-50 border-blue-100 text-blue-600"
-                : "hover:bg-blue-50 hover:border-blue-100 text-gray-700"}
-            ${!isLoggedIn ? "opacity-40 cursor-not-allowed hover:bg-transparent" : ""}
-          `}
-          >
-            <img
-              src={Folders}
-              alt="Folders"
-              className="opacity-80 w-6 h-6 shrink-0"
-            />
-            <h2
-              className={`font-medium transition-all duration-500 ease-in-out ${isMenuOpen ? "opacity-100 w-auto ml-0" : "opacity-0 w-0 -ml-6"
-                }`}
-            >
-              Folders
-            </h2>
-          </button>
-
         </div>
       </div>
 

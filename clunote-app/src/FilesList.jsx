@@ -6,40 +6,30 @@ import DeleteConfirm from "./DeleteConfirm";
 const API = import.meta.env.VITE_API_URL;
 const ONE_DAY = 24 * 60 * 60 * 1000;
 
-function FilesList({ folderId, folderName, onFileOpen }) {
+function FilesList({ onFileOpen }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [showDelete, setShowDelete] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
-
   const [files, setFiles] = useState([]);
 
   useEffect(() => {
-    let url = `${API}/files`;
-
-    if (folderId) {
-      url += `?folderId=${folderId}`;
-    }
-
-    fetch(url, { credentials: "include" })
+    fetch(`${API}/files`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch files");
         return res.json();
       })
       .then((data) => {
-        console.log("FILES API RESPONSE:", data);
-
         const mapped = data.map((file) => ({
           id: file.file_id,
           title: file.title,
           createdAt: new Date(file.created_at),
         }));
 
-        console.log("MAPPED FILES:", mapped);
         setFiles(mapped);
       })
       .catch(console.error);
-  }, [folderId,document.cookie]);
+  }, []);
 
   const confirmDelete = (file) => {
     setDeleteTarget(file);
@@ -72,14 +62,11 @@ function FilesList({ folderId, folderName, onFileOpen }) {
     );
   });
 
-
   return (
     <section className="border border-gray-300 rounded-lg bg-white p-6 h-full">
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold">
-          {folderName || "Files"}
-        </h2>
+        <h2 className="text-2xl font-bold">Files</h2>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -94,7 +81,9 @@ function FilesList({ folderId, folderName, onFileOpen }) {
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`px-4 py-2 rounded-lg text-sm ${filter === f ? "bg-blue-500 text-white" : "bg-gray-100"
+            className={`px-4 py-2 rounded-lg text-sm ${filter === f
+                ? "bg-blue-500 text-white"
+                : "bg-gray-100"
               }`}
           >
             {f.charAt(0).toUpperCase() + f.slice(1)}
@@ -112,7 +101,6 @@ function FilesList({ folderId, folderName, onFileOpen }) {
           >
             <div className="flex items-center gap-4">
               <img src={FileIcon} alt="File" className="w-8 h-8" />
-
               <div>
                 <h3 className="font-medium">{file.title}</h3>
                 <p className="text-sm text-gray-600">
@@ -121,32 +109,31 @@ function FilesList({ folderId, folderName, onFileOpen }) {
               </div>
             </div>
 
-            {/* Right Side Buttons */}
-            <div className="flex items-center gap-2">
-              {/* DELETE */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  confirmDelete(file);
-                }}
-                className="p-2 hover:bg-red-50 rounded transition-colors"
-              >
-                <img
-                  src={DeleteIcon}
-                  className="w-5 h-5 opacity-70"
-                  alt="Delete"
-                />
-              </button>
-            </div>
+            {/* Delete */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                confirmDelete(file);
+              }}
+              className="p-2 hover:bg-red-50 rounded transition-colors"
+            >
+              <img
+                src={DeleteIcon}
+                className="w-5 h-5 opacity-70"
+                alt="Delete"
+              />
+            </button>
           </div>
         ))}
       </div>
 
       {filteredFiles.length === 0 && (
-        <div className="text-center py-8 text-gray-500">No files found</div>
+        <div className="text-center py-8 text-gray-500">
+          No files found
+        </div>
       )}
 
-      {/* DELETE POPUP */}
+      {/* Delete confirmation */}
       <DeleteConfirm
         show={showDelete}
         title={deleteTarget?.title}

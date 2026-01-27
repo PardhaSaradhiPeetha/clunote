@@ -2,15 +2,13 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+const { verifyToken } = require("./middleware/authMiddleware");
 const session = require("express-session");
 const connectMongo = require("./database/mongodb");
-const { verifyToken } = require("./middleware/authMiddleware");
 const authRoutes = require("./routes/authRoutes.js");
-const folderRoutes = require("./routes/folderRoutes");
 const fileRoutes = require("./routes/fileRoutes");
 const tempRoutes = require("./routes/tempRoutes");
 const TempFiles = require("./models/TempFiles");
-
 const app = express();
 
 connectMongo();
@@ -18,7 +16,7 @@ connectMongo();
 // CORS Setup
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: process.env.FRONTEND_URL,
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
@@ -27,6 +25,8 @@ app.use(
 
 app.use(cookieParser());
 app.use(express.json());
+
+app.use(verifyToken);
 
 // Session
 app.use(
@@ -43,7 +43,6 @@ app.use(
   })
 );
 
-//Auto delete temp files on startup and for every 3 hrs of file
 (async () => {
   try {
     await TempFiles.deleteExpired();
@@ -58,12 +57,10 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 
-// ========== ROUTES ==========
 app.use("/auth", authRoutes);
-app.use("/folders", verifyToken, folderRoutes);
-app.use("/files", verifyToken, fileRoutes);
+app.use("/files", fileRoutes);
 app.use("/temp", tempRoutes);
 
 app.listen(process.env.PORT, () =>
-  console.log(`Server running at http://localhost:${process.env.PORT}`)
+  console.log(`Server running at http://localhost:${process.env.PORT}/`)
 );

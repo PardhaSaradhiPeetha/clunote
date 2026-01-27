@@ -15,11 +15,10 @@ export default function TempCode({ onOpenFile, onLogin, onCancel, isLoggedIn }) 
 
         try {
             const res = await fetch(`${API}/temp/${code}`);
+            if (!res.ok) throw new Error();
+
             const data = await res.json();
 
-            if (!data.success) throw new Error();
-
-            // update URL
             window.history.pushState({}, "", `/temp/${code}`);
 
             onOpenFile({

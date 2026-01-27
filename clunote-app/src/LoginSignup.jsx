@@ -43,7 +43,7 @@ export default function LoginSignup({ onAuthSuccess, onForgot }) {
         throw new Error("Invalid server response");
       }
     } catch (err) {
-      alert(err.message || "Network error. Please try again.");
+      console.error(err);
     } finally {
       setLoading(false);
     }

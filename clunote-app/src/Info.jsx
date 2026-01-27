@@ -47,18 +47,6 @@ export default function InfoPage() {
 
             <div className="flex items-start space-x-4">
               <div className="shrink-0 w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-semibold">
-                3
-              </div>
-              <div>
-                <h3 className="font-medium text-gray-800 mb-1">Organize</h3>
-                <p className="text-gray-600">
-                  Create folders to organize your files efficiently
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start space-x-4">
-              <div className="shrink-0 w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-semibold">
                 4
               </div>
               <div>
@@ -97,7 +85,6 @@ export default function InfoPage() {
               </h3>
               <p className="text-gray-600">
                 Yes, you can generate shareable links for specific files or
-                folders.
               </p>
             </div>
           </div>
