@@ -118,7 +118,7 @@ export default function LoginSignup({ onAuthSuccess, onForgot }) {
 
             <button
               type="button"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500"
+              className="absolute right-3 top-6 -translate-y-1/3 text-sm text-gray-500"
               onClick={() => setShowPassword((v) => !v)}
               disabled={loading}
             >

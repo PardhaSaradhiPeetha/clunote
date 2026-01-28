@@ -1,55 +1,98 @@
-import React, { useState } from 'react';
+import React, { useState,useEffect } from 'react';
 
 const API = import.meta.env.VITE_API_URL;
 
 export default function ProfileCard({ user, onLogout, onChangePassword }) {
   if (!user) return null;
   
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  
+  const [resendTimer, setResendTimer] = useState(0);
+  const [canResend, setCanResend] = useState(true);
+  
+  
   const [showChangePassword, setShowChangePassword] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
+  
+useEffect(() => {
+  if (resendTimer === 0) {
+    setCanResend(true);
+    return;
+  }
 
-  const handleChangePassword = async () => {
-    setError(null);
-    setSuccess(null);
+  const t = setTimeout(() => {
+    setResendTimer((s) => s - 1);
+  }, 1000);
+
+  return () => clearTimeout(t);
+}, [resendTimer]);
+  
+const handleChangePassword = async () => {
+  setError(null);
+  setSuccess(null);
+
+  try {
+    if (!otpSent) {
+      const res = await fetch(
+        `${API}/auth/change-password/request-otp`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ currentPassword }),
+        }
+      );
+
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message);
+
+      setOtpSent(true);
+      setSuccess("OTP sent to your email");
+      
+      setCanResend(false);
+      setResendTimer(120);
+      
+      return;
+    }
 
     if (newPassword !== confirmPassword) {
       setError("Passwords do not match");
       return;
     }
 
-    try {
-      const response = await fetch(`${API}/auth/change-password`, {
+    const res = await fetch(
+      `${API}/auth/change-password/verify-otp`,
+      {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          currentPassword,
+          otp,
           newPassword,
         }),
-      });
-
-      const data = await response.json();
-
-      if (!data.success) {
-        throw new Error(data.message || "Failed to change password");
       }
+    );
 
-      setSuccess("Password changed successfully");
-      setShowChangePassword(false);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message);
 
-      // clear fields
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+    setSuccess("Password changed successfully");
+    setShowChangePassword(false);
+    setOtpSent(false);
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setOtp("");
 
-    } catch (err) {
-      setError(err.message || "Failed to change password");
-    }
-  };
+  } catch (err) {
+    setError(err.message || "Failed");
+  }
+};  
 
   const initial = user.username?.[0]?.toUpperCase() || '?';
 
@@ -67,14 +110,6 @@ export default function ProfileCard({ user, onLogout, onChangePassword }) {
           </div>
         </div>
 
-        {/* Stats */}
-          <div className="bg-blue-50 rounded-lg p-4 text-center">
-            <p className="text-2xl font-bold text-blue-600">
-              {user.filesCount ?? 0}
-            </p>
-            <p className="text-xs text-gray-600 mt-1">Files</p>
-          </div>
-
         {/* Actions */}
         {showChangePassword ? (
           <div className="space-y-4">
@@ -85,6 +120,7 @@ export default function ProfileCard({ user, onLogout, onChangePassword }) {
               onChange={(e) => setCurrentPassword(e.target.value)}
               className="w-full p-2 border border-gray-300 rounded-lg"
             />
+            
             <input
               type="password"
               placeholder="New Password"
@@ -101,19 +137,45 @@ export default function ProfileCard({ user, onLogout, onChangePassword }) {
             />
             {error && <p className="text-red-500">{error}</p>}
             {success && <p className="text-green-500">{success}</p>}
+            {otpSent && (
+            <input
+            type="text"
+            placeholder="Enter OTP"
+            value={otp}
+            onChange={(e) => setOtp(e.target.value)}
+            className="w-full p-2 border border-gray-300 rounded-lg"
+            />
+            )}
             <div className="flex gap-2">
               <button
                 onClick={() => setShowChangePassword(false)}
                 className="w-full border border-gray-300 bg-white py-2.5 rounded-lg hover:bg-gray-50 transition"
               >
                 Cancel
-              </button>
-              <button
-                onClick={handleChangePassword}
-                className="w-full bg-blue-500 text-white py-2.5 rounded-lg hover:bg-blue-600 transition"
-              >
-                Change Password
-              </button>
+            </button>
+<button
+  onClick={handleChangePassword}
+  disabled={
+    (!otpSent && !canResend) ||
+    (otpSent && otp.trim() === "")
+  }
+  className={`w-full py-2.5 rounded-lg transition
+    ${
+      (!otpSent && !canResend) ||
+      (otpSent && otp.trim() === "")
+        ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+        : "bg-blue-500 hover:bg-blue-600 text-white"
+    }
+  `}
+>
+  {!otpSent
+    ? canResend
+      ? "Send OTP"
+      : `Resend OTP in ${String(Math.floor(resendTimer / 60)).padStart(2, "0")}:${String(resendTimer % 60).padStart(2, "0")}`
+    : "Verify OTP & Change Password"}
+</button>
+            
+             
             </div>
           </div>
         ) : (

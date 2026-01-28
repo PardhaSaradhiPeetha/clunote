@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import { v4 as uuid } from "uuid";
 
 import DownloadIcon from "./assets/download.svg";
 import LinkIcon from "./assets/link-icon.svg";
@@ -29,7 +30,6 @@ async function downloadPDF(htmlNode, title = "Untitled") {
     .outputPdf("blob");
 
   document.body.removeChild(container);
-
   saveAs(
     new Blob([blob], { type: "application/pdf" }),
     `${title}.pdf`
@@ -39,14 +39,18 @@ async function downloadPDF(htmlNode, title = "Untitled") {
 const API = import.meta.env.VITE_API_URL;
 
 function TextEditor({ file,user }) {
+  
+const clientFileIdRef = useRef(
+  file?.client_file_id ?? uuid()
+);
+  
   const isTemp = !user;
   const tempId =
     isTemp && window.location.pathname.startsWith("/temp/")
       ? window.location.pathname.split("/temp/")[1]
       : null;
 
-  const [saved, setSaved] = useState(false);
-
+  const [saved, setSaved] = useState(false);  
   const editorRef = useRef(null);
   const [title, setTitle] = useState("Untitled");
   const [fmt, setFmt] = useState({
@@ -119,47 +123,29 @@ function TextEditor({ file,user }) {
     run("insertText", text);
   };
 
-  const handleSave = async () => {
-    if (!editorRef.current) return;
+const handleSave = async () => {
+  if (!editorRef.current) return;
 
-    const content = editorRef.current.innerHTML;
+  const content = editorRef.current.innerHTML;
 
-    try {
-      let res;
+  const res = await fetch(`${API}/files/save`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      clientFileId: clientFileIdRef.current, // ⭐ REQUIRED
+      title,
+      content,
+    }),
+  });
 
-      if (tempId) {
-        res = await fetch(`${API}/temp/save`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: tempId, title, content }),
-        });
-      } else {
-        res = await fetch(`${API}/files/save`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: file.id ?? null,
-            title,
-            content,
-          }),
-        });
-      }
+  if (!res.ok) {
+    alert("Save failed");
+    return;
+  }
 
-      if (!res.ok) throw new Error("Save failed");
-
-      const data = await res.json();
-
-      // store id once
-      if (!tempId && !file.id && data.id) {
-        file.id = data.id;
-      }
-
-      setSaved(true);
-    } catch {
-      alert("Save failed");
-    }
-  };
+  setSaved(true);
+};  
 
   return (
     <section className="outline-2 outline-gray-400 rounded-xl w-full h-full flex flex-col">

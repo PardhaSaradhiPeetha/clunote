@@ -105,42 +105,6 @@ exports.logoutUser = (req, res) => {
     });
 };
 
-// CHANGE PASSWORD
-exports.changePassword = async (req, res) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({
-                success: false,
-                message: "Not authenticated"
-            });
-        }
-
-        const { currentPassword, newPassword } = req.body;
-
-        const user = await User.findById(req.user.id);
-        if (!user)
-            return res.json({ success: false, message: "User not found" });
-
-        const match = await bcrypt.compare(currentPassword, user.password);
-        if (!match)
-            return res.json({ success: false, message: "Current password incorrect" });
-
-        const hashed = await bcrypt.hash(newPassword, 10);
-
-        user.password = hashed;
-        user.lastLogin = Date.now();
-        await user.save();
-
-        return res.json({
-            success: true,
-            message: "Password changed successfully"
-        });
-    } catch (err) {
-        console.log("Change password error:", err);
-        return res.json({ success: false, message: "Server error" });
-    }
-};
-
 // GET PROFILE
 exports.getUserProfile = async (req, res) => {
     try {
@@ -172,6 +136,64 @@ exports.getUserProfile = async (req, res) => {
     }
 };
 
+exports.requestChangePasswordOtp = async (req, res) => {
+    try {
+        const { currentPassword } = req.body;
+
+        const user = await User.findById(req.user.id);
+        if (!user) return res.json({ success: false });
+
+        const match = await bcrypt.compare(currentPassword, user.password);
+        if (!match)
+            return res.json({ success: false, message: "Wrong password" });
+
+        const otp = Math.floor(100000 + Math.random() * 900000);
+
+        user.resetOTP = otp;
+        user.resetOTPExpire = Date.now() + 5 * 60 * 1000;
+        await user.save();
+
+        await sendEmail(
+            user.email,
+            "Change Password OTP",
+            `Your OTP is ${otp}`
+        );
+
+        res.json({ success: true });
+    } catch (err) {
+        console.log(err);
+        res.json({ success: false });
+    }
+};
+
+exports.verifyChangePasswordOtp = async (req, res) => {
+    try {
+        const { otp, newPassword } = req.body;
+
+        const user = await User.findById(req.user.id);
+        if (!user) return res.json({ success: false });
+
+        if (
+            user.resetOTP !== Number(otp) ||
+            Date.now() > user.resetOTPExpire
+        ) {
+            return res.json({ success: false, message: "Invalid OTP" });
+        }
+
+        user.password = await bcrypt.hash(newPassword, 10);
+        user.resetOTP = undefined;
+        user.resetOTPExpire = undefined;
+        user.lastLogin = Date.now();
+        await user.save();
+
+        res.json({ success: true });
+    } catch (err) {
+        console.log(err);
+        res.json({ success: false });
+    }
+};
+
+
 // FORGOT PASSWORD → Send OTP
 exports.forgotPassword = async (req, res) => {
     try {
@@ -194,25 +216,6 @@ exports.forgotPassword = async (req, res) => {
         console.log(err);
         return res.json({ success: false, message: "Failed to send OTP" });
     }
-};
-
-// VERIFY OTP
-exports.verifyOtp = async (req, res) => {
-    const { email, otp } = req.body;
-
-    const user = await User.findOne({ email });
-
-    if (!user || !user.resetOTP)
-        return res.json({ success: false, message: "OTP not requested" });
-
-    if (Date.now() > user.resetOTPExpire)
-        return res.json({ success: false, message: "OTP expired" });
-
-    if (user.resetOTP !== Number(otp))
-        return res.json({ success: false, message: "Invalid OTP" });
-
-
-    return res.json({ success: true, message: "OTP verified" });
 };
 
 // RESET PASSWORD

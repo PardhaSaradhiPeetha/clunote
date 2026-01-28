@@ -13,23 +13,19 @@ function FilesList({ onFileOpen }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [files, setFiles] = useState([]);
 
-  useEffect(() => {
-    fetch(`${API}/files`, { credentials: "include" })
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to fetch files");
-        return res.json();
-      })
-      .then((data) => {
-        const mapped = data.map((file) => ({
-          id: file.file_id,
-          title: file.title,
-          createdAt: new Date(file.created_at),
-        }));
-
-        setFiles(mapped);
-      })
-      .catch(console.error);
-  }, []);
+useEffect(() => {
+  fetch(`${API}/files`, { credentials: "include" })
+    .then(res => res.json())
+    .then(data => {
+      const mapped = data.map(f => ({
+        id: f.client_file_id,
+        title: f.title,
+        createdAt: new Date(f.created_at),
+      }));
+      setFiles(mapped);
+    })
+    .catch(console.error);
+}, []);  
 
   const confirmDelete = (file) => {
     setDeleteTarget(file);
@@ -46,7 +42,9 @@ function FilesList({ onFileOpen }) {
       .then((res) => {
         if (!res.ok) throw new Error("Delete failed");
 
-        setFiles((prev) => prev.filter((f) => f.id !== deleteTarget.id));
+        setFiles((prev) =>
+          prev.filter((f) => f.id !== deleteTarget.id)
+        );
         setShowDelete(false);
         setDeleteTarget(null);
       })
@@ -54,7 +52,8 @@ function FilesList({ onFileOpen }) {
   };
 
   const filteredFiles = files.filter((file) => {
-    const isRecent = Date.now() - file.createdAt.getTime() < ONE_DAY;
+    const isRecent =
+      Date.now() - file.createdAt.getTime() < ONE_DAY;
 
     return (
       file.title.toLowerCase().includes(search.toLowerCase()) &&
@@ -64,7 +63,6 @@ function FilesList({ onFileOpen }) {
 
   return (
     <section className="border border-gray-300 rounded-lg bg-white p-6 h-full">
-      {/* Header */}
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-bold">Files</h2>
         <input
@@ -75,23 +73,22 @@ function FilesList({ onFileOpen }) {
         />
       </div>
 
-      {/* Controls */}
       <div className="flex gap-2 mb-6">
         {["all", "recent"].map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`px-4 py-2 rounded-lg text-sm ${filter === f
+            className={`px-4 py-2 rounded-lg text-sm ${
+              filter === f
                 ? "bg-blue-500 text-white"
                 : "bg-gray-100"
-              }`}
+            }`}
           >
             {f.charAt(0).toUpperCase() + f.slice(1)}
           </button>
         ))}
       </div>
 
-      {/* Files List */}
       <div className="space-y-2">
         {filteredFiles.map((file) => (
           <div
@@ -100,7 +97,7 @@ function FilesList({ onFileOpen }) {
             onClick={() => onFileOpen(file)}
           >
             <div className="flex items-center gap-4">
-              <img src={FileIcon} alt="File" className="w-8 h-8" />
+              <img src={FileIcon} className="w-8 h-8" />
               <div>
                 <h3 className="font-medium">{file.title}</h3>
                 <p className="text-sm text-gray-600">
@@ -109,7 +106,6 @@ function FilesList({ onFileOpen }) {
               </div>
             </div>
 
-            {/* Delete */}
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -120,7 +116,6 @@ function FilesList({ onFileOpen }) {
               <img
                 src={DeleteIcon}
                 className="w-5 h-5 opacity-70"
-                alt="Delete"
               />
             </button>
           </div>
@@ -133,7 +128,6 @@ function FilesList({ onFileOpen }) {
         </div>
       )}
 
-      {/* Delete confirmation */}
       <DeleteConfirm
         show={showDelete}
         title={deleteTarget?.title}
