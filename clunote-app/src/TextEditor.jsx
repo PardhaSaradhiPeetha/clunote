@@ -52,7 +52,9 @@ const clientFileIdRef = useRef(
 
   const [saved, setSaved] = useState(false);  
   const editorRef = useRef(null);
-  const [title, setTitle] = useState("Untitled");
+  const [title, setTitle] = useState(() =>
+    (file?.title || "Untitled").replace(/\.[^/.]+$/, "")
+  );
   const [fmt, setFmt] = useState({
     bold: false,
     italic: false,
@@ -111,7 +113,6 @@ const clientFileIdRef = useRef(
   useEffect(() => {
     if (!editorRef.current) return;
 
-    setTitle((file.title || "Untitled").replace(/\.[^/.]+$/, ""));
     editorRef.current.innerHTML = file.content || "<p><br></p>";
 
   }, [file]);
@@ -128,15 +129,29 @@ const handleSave = async () => {
 
   const content = editorRef.current.innerHTML;
 
-  const res = await fetch(`${API}/files/save`, {
+  const endpoint = isTemp ? `${API}/temp/save` : `${API}/files/save`;
+  const payload = isTemp
+    ? {
+      id: tempId,
+      title,
+      content,
+    }
+    : {
+      clientFileId: clientFileIdRef.current,
+      title,
+      content,
+    };
+
+  if (isTemp && !tempId) {
+    alert("Temp code missing. Open a temp note again.");
+    return;
+  }
+
+  const res = await fetch(endpoint, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      clientFileId: clientFileIdRef.current, // ⭐ REQUIRED
-      title,
-      content,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!res.ok) {

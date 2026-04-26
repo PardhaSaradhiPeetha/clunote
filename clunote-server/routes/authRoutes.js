@@ -23,6 +23,7 @@ router.get("/me", verifyToken, auth.getUserProfile);//User data
 
 // Forgot password routes
 router.post("/forgot-password", auth.forgotPassword);
+router.post("/verify-otp", auth.verifyForgotPasswordOtp);
 router.post("/reset-password", auth.resetPassword);
 
 module.exports = router;

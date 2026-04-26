@@ -1,98 +1,97 @@
-import React, { useState,useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 
 const API = import.meta.env.VITE_API_URL;
 
-export default function ProfileCard({ user, onLogout, onChangePassword }) {
-  if (!user) return null;
-  
+export default function ProfileCard({ user, onLogout }) {
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
-  
+
   const [resendTimer, setResendTimer] = useState(0);
   const [canResend, setCanResend] = useState(true);
-  
-  
+
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
-  
-useEffect(() => {
-  if (resendTimer === 0) {
-    setCanResend(true);
-    return;
-  }
 
-  const t = setTimeout(() => {
-    setResendTimer((s) => s - 1);
-  }, 1000);
+  useEffect(() => {
+    if (resendTimer === 0) {
+      setCanResend(true);
+      return;
+    }
 
-  return () => clearTimeout(t);
-}, [resendTimer]);
-  
-const handleChangePassword = async () => {
-  setError(null);
-  setSuccess(null);
+    const t = setTimeout(() => {
+      setResendTimer((s) => s - 1);
+    }, 1000);
 
-  try {
-    if (!otpSent) {
+    return () => clearTimeout(t);
+  }, [resendTimer]);
+
+  const handleChangePassword = async () => {
+    setError(null);
+    setSuccess(null);
+
+    try {
+      if (!otpSent) {
+        const res = await fetch(
+          `${API}/auth/change-password/request-otp`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ currentPassword }),
+          }
+        );
+
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message);
+
+        setOtpSent(true);
+        setSuccess("OTP sent to your email");
+
+        setCanResend(false);
+        setResendTimer(120);
+
+        return;
+      }
+
+      if (newPassword !== confirmPassword) {
+        setError("Passwords do not match");
+        return;
+      }
+
       const res = await fetch(
-        `${API}/auth/change-password/request-otp`,
+        `${API}/auth/change-password/verify-otp`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ currentPassword }),
+          body: JSON.stringify({
+            otp,
+            newPassword,
+          }),
         }
       );
 
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
 
-      setOtpSent(true);
-      setSuccess("OTP sent to your email");
-      
-      setCanResend(false);
-      setResendTimer(120);
-      
-      return;
+      setSuccess("Password changed successfully");
+      setShowChangePassword(false);
+      setOtpSent(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setOtp("");
+
+    } catch (err) {
+      setError(err.message || "Failed");
     }
+  };
 
-    if (newPassword !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-
-    const res = await fetch(
-      `${API}/auth/change-password/verify-otp`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          otp,
-          newPassword,
-        }),
-      }
-    );
-
-    const data = await res.json();
-    if (!data.success) throw new Error(data.message);
-
-    setSuccess("Password changed successfully");
-    setShowChangePassword(false);
-    setOtpSent(false);
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    setOtp("");
-
-  } catch (err) {
-    setError(err.message || "Failed");
-  }
-};  
+  if (!user) return null;
 
   const initial = user.username?.[0]?.toUpperCase() || '?';
 

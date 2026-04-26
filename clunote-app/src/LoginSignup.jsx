@@ -129,7 +129,7 @@ export default function LoginSignup({ onAuthSuccess, onForgot }) {
               <button
                 type="button"
                 className="text-sm text-blue-600 hover:text-blue-800 mt-2"
-                onClick={onForgot}
+                onClick={() => onForgot?.()}
               >
                 Forgot password?
               </button>

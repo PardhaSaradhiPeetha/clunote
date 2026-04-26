@@ -199,7 +199,15 @@ exports.forgotPassword = async (req, res) => {
     try {
         const { email } = req.body;
 
-        const user = await User.findOne({ email });
+        const normalizedEmail = String(email || "")
+            .trim()
+            .toLowerCase();
+
+        if (!normalizedEmail) {
+            return res.json({ success: false, message: "Email is required" });
+        }
+
+        const user = await User.findOne({ email: normalizedEmail });
         if (!user)
             return res.json({ success: false, message: "User not found" });
 
@@ -208,7 +216,7 @@ exports.forgotPassword = async (req, res) => {
         user.resetOTPExpire = Date.now() + 5 * 60 * 1000; // 5 minutes
         await user.save();
 
-        await sendEmail(email, "Your OTP Code", `Your OTP is: ${otp}`);
+        await sendEmail(normalizedEmail, "Your OTP Code", `Your OTP is: ${otp}`);
 
 
         return res.json({ success: true, message: "OTP sent to your email" });
@@ -218,14 +226,61 @@ exports.forgotPassword = async (req, res) => {
     }
 };
 
+// VERIFY FORGOT PASSWORD OTP
+exports.verifyForgotPasswordOtp = async (req, res) => {
+    try {
+        const { email, otp } = req.body;
+
+        const normalizedEmail = String(email || "")
+            .trim()
+            .toLowerCase();
+
+        if (!normalizedEmail || !otp) {
+            return res.json({ success: false, message: "Email and OTP are required" });
+        }
+
+        const user = await User.findOne({ email: normalizedEmail });
+        if (!user) {
+            return res.json({ success: false, message: "User not found" });
+        }
+
+        if (
+            user.resetOTP !== Number(otp) ||
+            Date.now() > user.resetOTPExpire
+        ) {
+            return res.json({ success: false, message: "Invalid OTP" });
+        }
+
+        return res.json({ success: true, message: "OTP verified" });
+    } catch (err) {
+        console.log(err);
+        return res.json({ success: false, message: "Failed to verify OTP" });
+    }
+};
+
 // RESET PASSWORD
 exports.resetPassword = async (req, res) => {
-    const { email, newPassword } = req.body;
+    const { email, otp, newPassword } = req.body;
 
     try {
-        const user = await User.findOne({ email });
+        const normalizedEmail = String(email || "")
+            .trim()
+            .toLowerCase();
+
+        if (!normalizedEmail || !otp || !newPassword) {
+            return res.json({ success: false, message: "Email, OTP and new password are required" });
+        }
+
+        const user = await User.findOne({ email: normalizedEmail });
         if (!user)
             return res.json({ success: false, message: "User not found" });
+
+        if (
+            user.resetOTP !== Number(otp) ||
+            Date.now() > user.resetOTPExpire
+        ) {
+            return res.json({ success: false, message: "Invalid OTP" });
+        }
 
         const hashed = await bcrypt.hash(newPassword, 10);
 

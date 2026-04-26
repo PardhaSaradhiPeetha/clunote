@@ -12,20 +12,29 @@ function FilesList({ onFileOpen }) {
   const [showDelete, setShowDelete] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [files, setFiles] = useState([]);
+  const [now, setNow] = useState(() => Date.now());
 
-useEffect(() => {
-  fetch(`${API}/files`, { credentials: "include" })
-    .then(res => res.json())
-    .then(data => {
-      const mapped = data.map(f => ({
-        id: f.client_file_id,
-        title: f.title,
-        createdAt: new Date(f.created_at),
-      }));
-      setFiles(mapped);
-    })
-    .catch(console.error);
-}, []);  
+  useEffect(() => {
+    fetch(`${API}/files`, { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
+        const mapped = data.map((f) => ({
+          id: f.client_file_id,
+          title: f.title,
+          createdAt: new Date(f.created_at),
+        }));
+        setFiles(mapped);
+      })
+      .catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 60 * 1000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   const confirmDelete = (file) => {
     setDeleteTarget(file);
@@ -52,8 +61,7 @@ useEffect(() => {
   };
 
   const filteredFiles = files.filter((file) => {
-    const isRecent =
-      Date.now() - file.createdAt.getTime() < ONE_DAY;
+    const isRecent = now - file.createdAt.getTime() < ONE_DAY;
 
     return (
       file.title.toLowerCase().includes(search.toLowerCase()) &&

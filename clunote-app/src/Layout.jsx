@@ -80,6 +80,7 @@ function Layout() {
               );
               setActiveComponent("files");
             }}
+            onForgot={() => setActiveComponent("forgot-password")}
 
           />
         );
@@ -109,7 +110,7 @@ function Layout() {
 
       case "openFile":
         if (!openedFile) return null;
-        return <TextEditor file={openedFile} user={user} />;
+        return <TextEditor key={`${openedFile.id ?? "new"}-${user?.username ?? "temp"}`} file={openedFile} user={user} />;
 
       default:
         return null;

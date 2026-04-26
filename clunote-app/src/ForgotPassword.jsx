@@ -16,17 +16,21 @@ export default function ForgotPassword({ onBack }) {
     setLoading(true);
     setMessage(null);
 
-    const res = await fetch(`${API}/auth/forgot-password`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
+    try {
+      const res = await fetch(`${API}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
 
-    const data = await res.json();
-    setMessage(data.message);
-    if (data.success) setStep(2);
-
-    setLoading(false);
+      const data = await res.json();
+      setMessage(data.message || "Failed to send OTP");
+      if (data.success) setStep(2);
+    } catch {
+      setMessage("Unable to send OTP. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function verifyOTP() {
@@ -35,17 +39,21 @@ export default function ForgotPassword({ onBack }) {
     setLoading(true);
     setMessage(null);
 
-    const res = await fetch(`${API}/auth/verify-otp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, otp }),
-    });
+    try {
+      const res = await fetch(`${API}/auth/verify-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), otp }),
+      });
 
-    const data = await res.json();
-    setMessage(data.message);
-    if (data.success) setStep(3);
-
-    setLoading(false);
+      const data = await res.json();
+      setMessage(data.message || "Failed to verify OTP");
+      if (data.success) setStep(3);
+    } catch {
+      setMessage("Unable to verify OTP. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function resetPassword() {
@@ -54,17 +62,25 @@ export default function ForgotPassword({ onBack }) {
     setLoading(true);
     setMessage(null);
 
-    const res = await fetch(`${API}/auth/reset-password`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, newPassword }),
-    });
+    try {
+      const res = await fetch(`${API}/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          otp,
+          newPassword,
+        }),
+      });
 
-    const data = await res.json();
-    setMessage(data.message);
-    if (data.success) onBack();
-
-    setLoading(false);
+      const data = await res.json();
+      setMessage(data.message || "Failed to reset password");
+      if (data.success) onBack();
+    } catch {
+      setMessage("Unable to reset password. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (

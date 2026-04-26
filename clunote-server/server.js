@@ -13,20 +13,33 @@ const app = express();
 
 connectMongo();
 
-// CORS Setup
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+];
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL,
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+
+      // allow ANY localhost port
+      if (origin.startsWith("http://localhost:")) {
+        return callback(null, true);
+      }
+
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      console.error("Blocked by CORS:", origin);
+      callback(new Error("Not allowed by CORS"));
+    },
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
 app.use(cookieParser());
 app.use(express.json());
-
-app.use(verifyToken);
 
 // Session
 app.use(
@@ -58,6 +71,7 @@ setInterval(() => {
 
 
 app.use("/auth", authRoutes);
+app.use(verifyToken);
 app.use("/files", fileRoutes);
 app.use("/temp", tempRoutes);
 
