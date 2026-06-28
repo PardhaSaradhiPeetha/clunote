@@ -196,9 +196,9 @@ function Layout() {
       const data = await res.json();
 
       setOpenedFile({
-        id,
-        title: data.file.title,
-        content: data.file.content,
+        id: data.temp_public_id || id,
+        title: data.title || "Untitled",
+        content: data.content || "",
       });
 
       setActiveComponent("openFile");

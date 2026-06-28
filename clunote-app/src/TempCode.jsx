@@ -22,9 +22,9 @@ export default function TempCode({ onOpenFile, onLogin, onCancel, isLoggedIn }) 
             window.history.pushState({}, "", `/temp/${code}`);
 
             onOpenFile({
-                id: code,
-                title: data.file.title,
-                content: data.file.content,
+                id: data.temp_public_id || code,
+                title: data.title || "Untitled",
+                content: data.content || "",
                 isTemp: true,
             });
         } catch {
