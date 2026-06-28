@@ -7,7 +7,7 @@ export default function ProfileCard({ user, onLogout }) {
   const [otp, setOtp] = useState("");
 
   const [resendTimer, setResendTimer] = useState(0);
-  const [canResend, setCanResend] = useState(true);
+  const canResend = resendTimer === 0;
 
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -17,10 +17,7 @@ export default function ProfileCard({ user, onLogout }) {
   const [success, setSuccess] = useState(null);
 
   useEffect(() => {
-    if (resendTimer === 0) {
-      setCanResend(true);
-      return;
-    }
+    if (resendTimer === 0) return;
 
     const t = setTimeout(() => {
       setResendTimer((s) => s - 1);
@@ -51,7 +48,6 @@ export default function ProfileCard({ user, onLogout }) {
         setOtpSent(true);
         setSuccess("OTP sent to your email");
 
-        setCanResend(false);
         setResendTimer(120);
 
         return;
@@ -119,7 +115,7 @@ export default function ProfileCard({ user, onLogout }) {
               onChange={(e) => setCurrentPassword(e.target.value)}
               className="w-full p-2 border border-gray-300 rounded-lg"
             />
-            
+
             <input
               type="password"
               placeholder="New Password"
@@ -137,13 +133,13 @@ export default function ProfileCard({ user, onLogout }) {
             {error && <p className="text-red-500">{error}</p>}
             {success && <p className="text-green-500">{success}</p>}
             {otpSent && (
-            <input
-            type="text"
-            placeholder="Enter OTP"
-            value={otp}
-            onChange={(e) => setOtp(e.target.value)}
-            className="w-full p-2 border border-gray-300 rounded-lg"
-            />
+              <input
+                type="text"
+                placeholder="Enter OTP"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                className="w-full p-2 border border-gray-300 rounded-lg"
+              />
             )}
             <div className="flex gap-2">
               <button
@@ -151,30 +147,29 @@ export default function ProfileCard({ user, onLogout }) {
                 className="w-full border border-gray-300 bg-white py-2.5 rounded-lg hover:bg-gray-50 transition"
               >
                 Cancel
-            </button>
-<button
-  onClick={handleChangePassword}
-  disabled={
-    (!otpSent && !canResend) ||
-    (otpSent && otp.trim() === "")
-  }
-  className={`w-full py-2.5 rounded-lg transition
-    ${
-      (!otpSent && !canResend) ||
-      (otpSent && otp.trim() === "")
-        ? "bg-gray-300 text-gray-600 cursor-not-allowed"
-        : "bg-blue-500 hover:bg-blue-600 text-white"
-    }
+              </button>
+              <button
+                onClick={handleChangePassword}
+                disabled={
+                  (!otpSent && !canResend) ||
+                  (otpSent && otp.trim() === "")
+                }
+                className={`w-full py-2.5 rounded-lg transition
+    ${(!otpSent && !canResend) ||
+                    (otpSent && otp.trim() === "")
+                    ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+                    : "bg-blue-500 hover:bg-blue-600 text-white"
+                  }
   `}
->
-  {!otpSent
-    ? canResend
-      ? "Send OTP"
-      : `Resend OTP in ${String(Math.floor(resendTimer / 60)).padStart(2, "0")}:${String(resendTimer % 60).padStart(2, "0")}`
-    : "Verify OTP & Change Password"}
-</button>
-            
-             
+              >
+                {!otpSent
+                  ? canResend
+                    ? "Send OTP"
+                    : `Resend OTP in ${String(Math.floor(resendTimer / 60)).padStart(2, "0")}:${String(resendTimer % 60).padStart(2, "0")}`
+                  : "Verify OTP & Change Password"}
+              </button>
+
+
             </div>
           </div>
         ) : (

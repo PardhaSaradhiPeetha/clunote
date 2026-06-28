@@ -1,5 +1,4 @@
-const db = require("../database/mysql");
-const Files = require("../models/Files");
+const Files = require("../models/FilesService");
 
 exports.getFiles = async (req, res) => {
   try {
@@ -25,6 +24,7 @@ exports.openFile = async (req, res) => {
 exports.saveFile = async (req, res) => {
   try {
     const { clientFileId, title, content } = req.body;
+
     if (!clientFileId || !title) {
       return res.status(400).json({ success: false });
     }
@@ -39,14 +39,9 @@ exports.saveFile = async (req, res) => {
 
 exports.deleteFile = async (req, res) => {
   try {
-    const [result] = await db.query(
-      `DELETE FROM files
-       WHERE user_mongo_id = ?
-       AND client_file_id = ?`,
-      [req.user.id, req.params.id]
-    );
+    const deleted = await Files.deleteById(req.params.id, req.user.id);
 
-    if (result.affectedRows === 0) {
+    if (!deleted) {
       return res.status(404).json({ success: false });
     }
 

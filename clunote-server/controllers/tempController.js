@@ -1,79 +1,61 @@
-const TempFiles = require("../models/TempFiles");
+const TempFiles = require("../models/TempFilesService");
 
 exports.createTemp = async (req, res) => {
     try {
-        const { id, title = "Untitled", content = "" } = req.body;
+        const { id, title, content } = req.body;
 
         if (!id) {
-            return res.json({ success: false });
+            return res.status(400).json({ error: "Missing temp id" });
         }
 
-        const existing = await TempFiles.findValid(id);
-        if (!existing.length) {
-            await TempFiles.createWithId(id, title, content);
-        }
+        await TempFiles.createWithId(id, title || "Untitled", content || "");
 
-        return res.json({
-            success: true,
-            tempId: id,
-            expiresIn: "3 hours",
-            url: `/temp/${id}`,
-        });
+        res.json({ success: true });
     } catch (err) {
-        console.error("createTemp error:", err);
-        return res.json({ success: true });
+        console.error("createTemp:", err);
+        res.status(500).json({ success: false });
     }
 };
 
-exports.openTemp = async (req, res) => {
+exports.getTemp = async (req, res) => {
     try {
-        const { code } = req.params;
+        const code = req.params.code;
 
-        const rows = await TempFiles.findValid(code);
-
-        if (!rows.length) {
-            return res.json({
-                success: true,
-                file: {
-                    temp_public_id: code,
-                    title: "Untitled",
-                    content: "",
-                },
-            });
+        if (!code) {
+            return res.status(400).json({ error: "Missing code" });
         }
 
-        return res.json({
-            success: true,
-            file: rows[0],
+        const file = await TempFiles.findValid(code);
+
+        if (!file) {
+            return res.status(404).json(null);
+        }
+
+        res.json({
+            temp_public_id: file.temp_public_id,
+            title: file.title,
+            content: file.content,
         });
+
     } catch (err) {
-        console.error("openTemp error:", err);
-        return res.json({
-            success: true,
-            file: {
-                temp_public_id: req.params.code,
-                title: "Untitled",
-                content: "",
-            },
-        });
+        console.error("getTemp:", err);
+        res.status(500).json(null);
     }
 };
 
-exports.saveTemp = async (req, res) => {
+exports.updateTemp = async (req, res) => {
     try {
-        const { id, title = "Untitled", content = "" } = req.body;
+        const { title, content } = req.body;
 
-        if (!id) return res.json({ success: true });
+        const updated = await TempFiles.updateContent(
+            req.params.id,
+            title,
+            content
+        );
 
-        const affectedRows = await TempFiles.updateContent(id, title, content);
-
-        if (!affectedRows) {
-            await TempFiles.createWithId(id, title, content);
-        }
-
-        return res.json({ success: true });
+        res.json({ success: updated > 0 });
     } catch (err) {
-        console.error("saveTemp error:", err);
-        return res.json({ success: true });
+        console.error("updateTemp:", err);
+        res.status(500).json({ success: false });
     }
 };

@@ -15,8 +15,7 @@ import { saveAs } from "file-saver";
 
 async function downloadPDF(htmlNode, title = "Untitled") {
   const container = document.createElement("div");
-  container.style.cssText =
-    "background:#fff;padding:12px;box-sizing:border-box;";
+  container.style.cssText = "background:#fff;padding:12px;box-sizing:border-box;";
   container.appendChild(htmlNode.cloneNode(true));
   document.body.appendChild(container);
 
@@ -38,19 +37,19 @@ async function downloadPDF(htmlNode, title = "Untitled") {
 
 const API = import.meta.env.VITE_API_URL;
 
-function TextEditor({ file,user }) {
-  
-const clientFileIdRef = useRef(
-  file?.client_file_id ?? uuid()
-);
-  
+function TextEditor({ file, user }) {
+
+  const clientFileIdRef = useRef(
+    file?.client_file_id ?? uuid()
+  );
+
   const isTemp = !user;
   const tempId =
     isTemp && window.location.pathname.startsWith("/temp/")
       ? window.location.pathname.split("/temp/")[1]
       : null;
 
-  const [saved, setSaved] = useState(false);  
+  const [saved, setSaved] = useState(false);
   const editorRef = useRef(null);
   const [title, setTitle] = useState(() =>
     (file?.title || "Untitled").replace(/\.[^/.]+$/, "")
@@ -112,9 +111,7 @@ const clientFileIdRef = useRef(
   // Load file
   useEffect(() => {
     if (!editorRef.current) return;
-
     editorRef.current.innerHTML = file.content || "<p><br></p>";
-
   }, [file]);
 
 
@@ -124,43 +121,47 @@ const clientFileIdRef = useRef(
     run("insertText", text);
   };
 
-const handleSave = async () => {
-  if (!editorRef.current) return;
+  const handleSave = async () => {
+    if (!editorRef.current) return;
 
-  const content = editorRef.current.innerHTML;
+    const content = editorRef.current.innerHTML;
 
-  const endpoint = isTemp ? `${API}/temp/save` : `${API}/files/save`;
-  const payload = isTemp
-    ? {
-      id: tempId,
-      title,
-      content,
+    const endpoint = isTemp
+      ? `${API}/temp/${tempId}`
+      : `${API}/files/save`;
+
+    const method = isTemp ? "PUT" : "POST";
+
+    const payload = isTemp
+      ? {
+        title,
+        content,
+      }
+      : {
+        clientFileId: clientFileIdRef.current,
+        title,
+        content,
+      };
+
+    if (isTemp && !tempId) {
+      alert("Temp code missing. Open a temp note again.");
+      return;
     }
-    : {
-      clientFileId: clientFileIdRef.current,
-      title,
-      content,
-    };
 
-  if (isTemp && !tempId) {
-    alert("Temp code missing. Open a temp note again.");
-    return;
-  }
+    const res = await fetch(endpoint, {
+      method,
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+    if (!res.ok) {
+      alert("Save failed");
+      return;
+    }
 
-  if (!res.ok) {
-    alert("Save failed");
-    return;
-  }
-
-  setSaved(true);
-};  
+    setSaved(true);
+  };
 
   return (
     <section className="outline-2 outline-gray-400 rounded-xl w-full h-full flex flex-col">

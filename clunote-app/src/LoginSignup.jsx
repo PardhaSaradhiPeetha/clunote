@@ -2,6 +2,20 @@ import { useState } from "react";
 
 const API = import.meta.env.VITE_API_URL;
 
+function WaveLoader() {
+  return (
+    <div className="flex items-center justify-center space-x-1">
+      {[0, 1, 2, 3].map((i) => (
+        <div
+          key={i}
+          className="w-2 h-6 bg-white rounded-full animate-wave"
+          style={{ animationDelay: `${i * 0.1}s` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export default function LoginSignup({ onAuthSuccess, onForgot }) {
   const [isLogin, setIsLogin] = useState(true);
   const [username, setUsername] = useState("");
@@ -48,18 +62,6 @@ export default function LoginSignup({ onAuthSuccess, onForgot }) {
       setLoading(false);
     }
   }
-
-  const WaveLoader = () => (
-    <div className="flex items-center justify-center space-x-1">
-      {[0, 1, 2, 3].map((i) => (
-        <div
-          key={i}
-          className="w-2 h-6 bg-white rounded-full animate-wave"
-          style={{ animationDelay: `${i * 0.1}s` }}
-        />
-      ))}
-    </div>
-  );
 
   return (
     <section className="h-full bg-linear-to-br from-gray-50 to-blue-50 flex items-center justify-center p-4">

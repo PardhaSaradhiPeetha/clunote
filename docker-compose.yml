@@ -8,7 +8,6 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - mysql
       - mongo
 
   frontend:
@@ -22,33 +21,17 @@ services:
     depends_on:
       - backend
 
-  mysql:
-    image: mysql:8.4
-    container_name: clunote-mysql
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-    volumes:
-      - mysql_data:/var/lib/mysql
-      - ./clunote-server/mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-
   mongo:
     image: mongo:7
     container_name: clunote-mongo
     restart: unless-stopped
+    command: ["mongod","--quiet"]
     env_file:
       - .env
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_URL: ${MONGO_URL}
     volumes:
       - mongo_data:/data/db
 
 volumes:
-  mysql_data:
   mongo_data:

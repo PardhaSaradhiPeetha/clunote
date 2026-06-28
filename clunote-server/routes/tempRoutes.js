@@ -3,17 +3,12 @@ const router = express.Router();
 
 const {
     createTemp,
-    openTemp,
-    saveTemp,
+    getTemp,
+    updateTemp,
 } = require("../controllers/tempController");
 
-// Create temp file (initial)
 router.post("/", createTemp);
-
-// Open temp file
-router.get("/:code", openTemp);
-
-// Save temp file
-router.post("/save", saveTemp);
+router.get("/:code", getTemp);
+router.put("/:id", updateTemp);
 
 module.exports = router;
