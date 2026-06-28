@@ -1,6 +1,7 @@
 import TextEditorCore from "./TextEditorCore";
 import { useRef } from "react";
 import { v4 as uuid } from "uuid";
+import { authFetch } from "./api";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -10,9 +11,8 @@ function UserEditor({ file }) {
   );
 
   const handleSave = async (content, title) => {
-    await fetch(`${API}/files/save`, {
+    await authFetch(`${API}/files/save`, {
       method: "POST",
-      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         clientFileId: clientFileIdRef.current,

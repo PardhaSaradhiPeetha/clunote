@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import FileIcon from "./assets/file.svg";
 import DeleteIcon from "./assets/delete.svg";
 import DeleteConfirm from "./DeleteConfirm";
+import { authFetch } from "./api";
 
 const API = import.meta.env.VITE_API_URL;
 const ONE_DAY = 24 * 60 * 60 * 1000;
@@ -15,7 +16,7 @@ function FilesList({ onFileOpen, onUnauthorized }) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    fetch(`${API}/files`, { credentials: "include" })
+    authFetch(`${API}/files`)
       .then((res) => {
         if (res.status === 401) {
           onUnauthorized?.();
@@ -60,9 +61,8 @@ function FilesList({ onFileOpen, onUnauthorized }) {
   const deleteFile = () => {
     if (!deleteTarget) return;
 
-    fetch(`${API}/files/${deleteTarget.id}`, {
+    authFetch(`${API}/files/${deleteTarget.id}`, {
       method: "DELETE",
-      credentials: "include",
     })
       .then((res) => {
         if (res.status === 401) {

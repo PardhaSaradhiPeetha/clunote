@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { authFetch } from "./api";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -32,12 +33,11 @@ export default function ProfileCard({ user, onLogout }) {
 
     try {
       if (!otpSent) {
-        const res = await fetch(
+        const res = await authFetch(
           `${API}/auth/change-password/request-otp`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            credentials: "include",
             body: JSON.stringify({ currentPassword }),
           }
         );
@@ -58,12 +58,11 @@ export default function ProfileCard({ user, onLogout }) {
         return;
       }
 
-      const res = await fetch(
+      const res = await authFetch(
         `${API}/auth/change-password/verify-otp`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: "include",
           body: JSON.stringify({
             otp,
             newPassword,

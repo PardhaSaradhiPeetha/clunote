@@ -3,7 +3,10 @@ const User = require("../models/User");
 
 exports.verifyToken = async (req, res, next) => {
   try {
-    const token = req.cookies.token;
+    const bearerToken = req.headers.authorization?.startsWith("Bearer ")
+      ? req.headers.authorization.slice(7)
+      : null;
+    const token = req.cookies.token || bearerToken;
     if (!token) {
       req.user = null;
       return next();

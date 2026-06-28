@@ -40,6 +40,7 @@ exports.registerUser = async (req, res) => {
 
         return res.json({
             success: true,
+            token,
             user: {
                 id: newUser._id,
                 username: newUser.username,
@@ -81,6 +82,7 @@ exports.loginUser = async (req, res) => {
 
         return res.json({
             success: true,
+            token,
             user: {
                 id: user._id,
                 username: user.username,

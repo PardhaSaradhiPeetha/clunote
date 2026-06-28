@@ -18,6 +18,7 @@ import LoginSignup from "./LoginSignup";
 import ForgotPassword from "./ForgotPassword";
 import ProfileCard from "./Profile";
 import InfoPage from "./Info";
+import { authFetch, clearAuth } from "./api";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -45,14 +46,14 @@ function Layout() {
 
   const handleUnauthorized = useCallback(() => {
     setUser(null);
-    localStorage.removeItem("clunote_user");
+    clearAuth();
     setOpenedFile(null);
     setActiveComponent("openFile");
   }, []);
 
   const handleLogout = async () => {
     setUser(null);
-    localStorage.removeItem("clunote_user");
+    clearAuth();
 
     const id = createTempId();
     window.history.replaceState({}, "", `/temp/${id}`);
@@ -67,9 +68,8 @@ function Layout() {
 
     createTempFile(id).catch(() => { });
 
-    fetch(`${API}/auth/logout`, {
+    authFetch(`${API}/auth/logout`, {
       method: "POST",
-      credentials: "include",
     }).catch(() => { });
   };
 
@@ -118,9 +118,7 @@ function Layout() {
         return isLoggedIn ? (
           <FilesList
             onFileOpen={async (file) => {
-              const res = await fetch(`${API}/files/${file.id}`, {
-                credentials: "include",
-              });
+              const res = await authFetch(`${API}/files/${file.id}`);
 
               if (res.status === 401) {
                 handleUnauthorized();

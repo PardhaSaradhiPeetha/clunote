@@ -12,6 +12,7 @@ import SaveToCloud from "./assets/cloud-check.svg";
 
 import html2pdf from "html2pdf.js";
 import { saveAs } from "file-saver";
+import { authFetch } from "./api";
 
 async function downloadPDF(htmlNode, title = "Untitled") {
   const container = document.createElement("div");
@@ -148,9 +149,8 @@ function TextEditor({ file, user, onUnauthorized }) {
       return;
     }
 
-    const res = await fetch(endpoint, {
+    const res = await authFetch(endpoint, {
       method,
-      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });

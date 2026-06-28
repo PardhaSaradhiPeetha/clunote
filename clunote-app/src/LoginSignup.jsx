@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { setAuthToken } from "./api";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -23,11 +24,13 @@ export default function LoginSignup({ onAuthSuccess, onForgot }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSubmit() {
     if (loading) return;
 
     setLoading(true);
+    setError("");
 
     const endpoint = isLogin
       ? `${API}/auth/login`
@@ -52,12 +55,13 @@ export default function LoginSignup({ onAuthSuccess, onForgot }) {
       }
 
       if (data.success && data.user) {
+        setAuthToken(data.token);
         onAuthSuccess(data.user);
       } else {
-        throw new Error("Invalid server response");
+        throw new Error(data.message || "Invalid server response");
       }
     } catch (err) {
-      console.error(err);
+      setError(err.message || "Authentication failed");
     } finally {
       setLoading(false);
     }
@@ -137,6 +141,10 @@ export default function LoginSignup({ onAuthSuccess, onForgot }) {
               </button>
             )}
           </div>
+
+          {error && (
+            <p className="text-sm text-red-600">{error}</p>
+          )}
 
           <button
             className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg h-12 flex items-center justify-center"
