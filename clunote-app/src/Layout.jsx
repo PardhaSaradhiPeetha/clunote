@@ -24,16 +24,6 @@ const API = import.meta.env.VITE_API_URL;
 
 const createTempId = () => Math.random().toString(36).slice(2, 8);
 
-const createTempFile = (id, title = "Untitled", content = "") => fetch(`${API}/temp`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    id,
-    title,
-    content,
-  }),
-});
-
 function Layout() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeComponent, setActiveComponent] = useState("openFile");
@@ -65,8 +55,6 @@ function Layout() {
     });
 
     setActiveComponent("openFile");
-
-    createTempFile(id).catch(() => { });
 
     authFetch(`${API}/auth/logout`, {
       method: "POST",
@@ -177,8 +165,6 @@ function Layout() {
     const id = createTempId();
     window.history.replaceState({}, "", `/temp/${id}`);
 
-    createTempFile(id).catch(() => { });
-
     setOpenedFile({ id, title: "Untitled", content: "" });
     setActiveComponent("openFile");
   };
@@ -194,8 +180,6 @@ function Layout() {
 
       const res = await fetch(`${API}/temp/${id}`);
       if (res.status === 404) {
-        await createTempFile(id);
-
         setOpenedFile({ id, title: "Untitled", content: "" });
         setActiveComponent("openFile");
         return;

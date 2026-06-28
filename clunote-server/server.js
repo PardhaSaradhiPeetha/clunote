@@ -11,7 +11,7 @@ const { verifyToken } = require("./middleware/authMiddleware");
 const authRoutes = require("./routes/authRoutes");
 const fileRoutes = require("./routes/fileRoutes");
 const tempRoutes = require("./routes/tempRoutes");
-const TempFiles = require("./models/TempFilesService");
+const { startTempCleanupCron } = require("./cron/tempCleanupCron");
 
 const app = express();
 
@@ -68,13 +68,7 @@ const startServer = async () => {
     await connectMongo();
     console.log("MongoDB connected");
 
-    await TempFiles.deleteExpired();
-    console.log("Initial temp cleanup done");
-
-    // Temp DB cleanup
-    setInterval(() => {
-      TempFiles.deleteExpired().catch(console.error);
-    }, 10 * 60 * 1000);
+    await startTempCleanupCron();
 
     app.listen(process.env.PORT, () =>
       console.log(`Server running at http://localhost:${process.env.PORT}/`)
