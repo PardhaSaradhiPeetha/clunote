@@ -66,7 +66,7 @@ app.use("/temp", tempRoutes);
 const startServer = async () => {
   try {
     await connectMongo();
-    console.log("MongoDB connected");
+    console.log(`[${new Date().toISOString()}] MongoDB connected`);
 
     await startTempCleanupCron();
 

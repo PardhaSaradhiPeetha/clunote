@@ -7,7 +7,7 @@ const timezone = "UTC";
 const nowIso = () => new Date().toISOString();
 
 const runTempCleanup = async () => {
-  console.log(`[${nowIso()}] Temp cleanup cron running`);
+  console.log(`[${nowIso()}] cron-job running: temp cleanup`);
 
   try {
     const deleted = await TempFiles.deleteExpired();
@@ -18,7 +18,7 @@ const runTempCleanup = async () => {
 };
 
 const startTempCleanupCron = async () => {
-  console.log(`[${nowIso()}] Temp cleanup cron started. Schedule: "${schedule}" (${timezone})`);
+  console.log(`[${nowIso()}] cron-job started: temp cleanup. Schedule: "${schedule}" (${timezone})`);
 
   await runTempCleanup();
 
