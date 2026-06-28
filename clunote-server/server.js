@@ -15,31 +15,26 @@ const TempFiles = require("./models/TempFilesService");
 
 const app = express();
 
-const allowedOrigins = [process.env.FRONTEND_URL];
+const allowedOrigin = (process.env.FRONTEND_URL || "").replace(/\/$/, "");
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
 
-      if (
-        origin.startsWith("http://localhost:") ||
-        origin.startsWith("http://127.0.0.1:") ||
-        origin.startsWith("http://172.")
-      ) {
-        return callback(null, true);
-      }
+    const incoming = origin.replace(/\/$/, "");
 
-      if (origin === process.env.FRONTEND_URL) {
-        return callback(null, true);
-      }
+    if (
+      incoming === allowedOrigin ||
+      incoming.startsWith("http://localhost:")
+    ) {
+      return callback(null, true);
+    }
 
-      console.error("Blocked by CORS:", origin);
-      callback(new Error("Not allowed by CORS"));
-    },
-    credentials: true,
-  })
-);
+    console.log("Blocked Origin:", incoming);
+    callback(new Error("Not allowed by CORS"));
+  },
+  credentials: true,
+}));
 
 app.use(cookieParser());
 app.use(express.json());
@@ -62,7 +57,7 @@ app.use(
 // Routes
 app.use("/auth", authRoutes);
 
-app.use(verifyToken); 
+app.use(verifyToken);
 
 app.use("/files", fileRoutes);
 app.use("/temp", tempRoutes);
