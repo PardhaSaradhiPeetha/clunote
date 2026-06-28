@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import PanelClose from "./assets/Panel-Close.svg";
 import PanelOpen from "./assets/menu.svg";
@@ -8,6 +8,7 @@ import InfoIcon from "./assets/info.svg";
 import NewNote from "./assets/notebook-pen.svg";
 import CodeIcon from "./assets/code-icon.svg";
 import Notes from "./assets/file.svg";
+import Logo from "../favicon.png";
 
 import TextEditor from "./TextEditor";
 import FilesList from "./FilesList";
@@ -20,6 +21,8 @@ import InfoPage from "./Info";
 
 const API = import.meta.env.VITE_API_URL;
 
+const createTempId = () => Math.random().toString(36).slice(2, 8);
+
 function Layout() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeComponent, setActiveComponent] = useState("openFile");
@@ -30,11 +33,18 @@ function Layout() {
 
   const toggleMenu = () => { setIsMenuOpen(!isMenuOpen); };
 
+  const handleUnauthorized = useCallback(() => {
+    setUser(null);
+    localStorage.removeItem("clunote_user");
+    setOpenedFile(null);
+    setActiveComponent("openFile");
+  }, []);
+
   const handleLogout = async () => {
     setUser(null);
     localStorage.removeItem("clunote_user");
 
-    const id = Math.random().toString(36).slice(2, 8);
+    const id = createTempId();
     window.history.replaceState({}, "", `/temp/${id}`);
 
     setOpenedFile({
@@ -100,17 +110,23 @@ function Layout() {
                 credentials: "include",
               });
 
+              if (res.status === 401) {
+                handleUnauthorized();
+                return;
+              }
+
               if (!res.ok) return;
 
               const fullFile = await res.json();
               openEditor(fullFile);
             }}
+            onUnauthorized={handleUnauthorized}
           />
         ) : null;
 
       case "openFile":
         if (!openedFile) return null;
-        return <TextEditor key={`${openedFile.id ?? "new"}-${user?.username ?? "temp"}`} file={openedFile} user={user} />;
+        return <TextEditor key={`${openedFile.id ?? "new"}-${user?.username ?? "temp"}`} file={openedFile} user={user} onUnauthorized={handleUnauthorized} />;
 
       default:
         return null;
@@ -121,7 +137,7 @@ function Layout() {
   const openEditor = (file) => {
     let id = file.id;
     if (!id && !isLoggedIn) {
-      id = Math.random().toString(36).slice(2, 8);
+      id = createTempId();
       window.history.replaceState({}, "", `/temp/${id}`);
     }
 
@@ -148,7 +164,7 @@ function Layout() {
       return;
     }
 
-    const id = Math.random().toString(36).slice(2, 8);
+    const id = createTempId();
     window.history.replaceState({}, "", `/temp/${id}`);
 
     fetch(`${API}/temp`, {
@@ -314,7 +330,7 @@ function Layout() {
       <div className="flex-1 flex flex-col">
         <header className="bg-sky-200 border-b border-gray-200 px-8 py-2 flex items-center justify-between shadow-sm">
           <div className="inline-flex items-center gap-2 text-3xl font-bold text-gray-800">
-            <img src="../favicon.png" alt="logo" className="h-9 w-9" />
+            <img src={Logo} alt="logo" className="h-9 w-9" />
             <span>clunote</span>
           </div>
           <ul className="list-style-none p-1 flex flex-row items-center gap-4">

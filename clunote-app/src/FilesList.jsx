@@ -6,7 +6,7 @@ import DeleteConfirm from "./DeleteConfirm";
 const API = import.meta.env.VITE_API_URL;
 const ONE_DAY = 24 * 60 * 60 * 1000;
 
-function FilesList({ onFileOpen }) {
+function FilesList({ onFileOpen, onUnauthorized }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [showDelete, setShowDelete] = useState(false);
@@ -16,8 +16,24 @@ function FilesList({ onFileOpen }) {
 
   useEffect(() => {
     fetch(`${API}/files`, { credentials: "include" })
-      .then((res) => res.json())
+      .then((res) => {
+        if (res.status === 401) {
+          onUnauthorized?.();
+          return [];
+        }
+
+        if (!res.ok) {
+          throw new Error("Failed to load files");
+        }
+
+        return res.json();
+      })
       .then((data) => {
+        if (!Array.isArray(data)) {
+          setFiles([]);
+          return;
+        }
+
         const mapped = data.map((f) => ({
           id: f.client_file_id,
           title: f.title,
@@ -26,7 +42,7 @@ function FilesList({ onFileOpen }) {
         setFiles(mapped);
       })
       .catch(console.error);
-  }, []);
+  }, [onUnauthorized]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -49,6 +65,11 @@ function FilesList({ onFileOpen }) {
       credentials: "include",
     })
       .then((res) => {
+        if (res.status === 401) {
+          onUnauthorized?.();
+          return;
+        }
+
         if (!res.ok) throw new Error("Delete failed");
 
         setFiles((prev) =>

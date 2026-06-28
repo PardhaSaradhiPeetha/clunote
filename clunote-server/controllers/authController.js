@@ -3,6 +3,13 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
 
+const isProduction = process.env.NODE_ENV === "production";
+const authCookieOptions = {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+};
+
 // REGISTER USER
 exports.registerUser = async (req, res) => {
     try {
@@ -27,9 +34,7 @@ exports.registerUser = async (req, res) => {
         );
 
         res.cookie("token", token, {
-            httpOnly: true,
-            secure: false,
-            sameSite: "lax",
+            ...authCookieOptions,
             maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
@@ -70,9 +75,7 @@ exports.loginUser = async (req, res) => {
         );
 
         res.cookie("token", token, {
-            httpOnly: true,
-            secure: false,
-            sameSite: "lax",
+            ...authCookieOptions,
             maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
@@ -92,11 +95,7 @@ exports.loginUser = async (req, res) => {
 
 // LOGOUT
 exports.logoutUser = (req, res) => {
-    res.clearCookie("token", {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: false,
-    });
+    res.clearCookie("token", authCookieOptions);
 
     return res.json({
         success: true,

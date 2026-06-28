@@ -37,7 +37,7 @@ async function downloadPDF(htmlNode, title = "Untitled") {
 
 const API = import.meta.env.VITE_API_URL;
 
-function TextEditor({ file, user }) {
+function TextEditor({ file, user, onUnauthorized }) {
 
   const clientFileIdRef = useRef(
     file?.client_file_id ?? uuid()
@@ -154,6 +154,12 @@ function TextEditor({ file, user }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+
+    if (res.status === 401) {
+      onUnauthorized?.();
+      alert("Your login expired. Please log in again to save to cloud.");
+      return;
+    }
 
     if (!res.ok) {
       alert("Save failed");
