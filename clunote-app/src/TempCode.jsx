@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-const API = import.meta.env.VITE_API_URL;
+import { apiFetch } from "./api";
+import { setTempPath } from "./utils/tempCode";
 
 export default function TempCode({ onOpenFile, onLogin, onCancel, isLoggedIn }) {
     const [code, setCode] = useState("");
@@ -14,12 +15,12 @@ export default function TempCode({ onOpenFile, onLogin, onCancel, isLoggedIn }) 
         setError("");
 
         try {
-            const res = await fetch(`${API}/temp/${code}`);
+            const res = await apiFetch(`/temp/${code}`);
             if (!res.ok) throw new Error();
 
             const data = await res.json();
 
-            window.history.pushState({}, "", `/temp/${code}`);
+            setTempPath(code, "push");
 
             onOpenFile({
                 id: data.temp_public_id || code,

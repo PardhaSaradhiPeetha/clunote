@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useCallback, useRef, useState, useEffect } from "react";
 import { v4 as uuid } from "uuid";
 
 import DownloadIcon from "./assets/download.svg";
@@ -12,7 +12,9 @@ import SaveToCloud from "./assets/cloud-check.svg";
 
 import html2pdf from "html2pdf.js";
 import { saveAs } from "file-saver";
-import { authFetch } from "./api";
+import { authJsonFetch } from "./api";
+import { useTempSocket } from "./hooks/useTempSocket";
+import { getTempCodeFromPath } from "./utils/tempCode";
 
 async function downloadPDF(htmlNode, title = "Untitled") {
   const container = document.createElement("div");
@@ -36,22 +38,20 @@ async function downloadPDF(htmlNode, title = "Untitled") {
   );
 }
 
-const API = import.meta.env.VITE_API_URL;
-
 function TextEditor({ file, user, onUnauthorized }) {
 
   const clientFileIdRef = useRef(
     file?.client_file_id ?? uuid()
   );
 
-  const isTemp = !user;
+  const isTemp = file?.isTemp || !user;
   const tempId =
-    isTemp && window.location.pathname.startsWith("/temp/")
-      ? window.location.pathname.split("/temp/")[1]
-      : null;
+    isTemp ? getTempCodeFromPath() : null;
 
   const [saved, setSaved] = useState(false);
   const editorRef = useRef(null);
+  const remoteUpdateRef = useRef(false);
+  const saveTimerRef = useRef(null);
   const [title, setTitle] = useState(() =>
     (file?.title || "Untitled").replace(/\.[^/.]+$/, "")
   );
@@ -115,6 +115,65 @@ function TextEditor({ file, user, onUnauthorized }) {
     editorRef.current.innerHTML = file.content || "<p><br></p>";
   }, [file]);
 
+  const applyRemoteTemp = useCallback((nextTitle, nextContent) => {
+    if (!editorRef.current) return;
+
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+
+    remoteUpdateRef.current = true;
+    setTitle(nextTitle);
+    editorRef.current.innerHTML = nextContent;
+    setSaved(true);
+    window.setTimeout(() => {
+      remoteUpdateRef.current = false;
+    }, 0);
+  }, []);
+
+  const socketRef = useTempSocket({
+    code: tempId,
+    onUpdate: useCallback((data) => {
+      applyRemoteTemp(data.title || "Untitled", data.content || "<p><br></p>");
+    }, [applyRemoteTemp]),
+    onDelete: useCallback(() => {
+      applyRemoteTemp("Untitled", "<p><br></p>");
+    }, [applyRemoteTemp]),
+  });
+
+  useEffect(() => () => {
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+  }, []);
+
+  const scheduleRealtimeSave = (nextTitle = title) => {
+    if (!isTemp || !tempId || !socketRef.current || remoteUpdateRef.current) return;
+    if (!editorRef.current) return;
+
+    setSaved(false);
+
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+
+    saveTimerRef.current = window.setTimeout(() => {
+      socketRef.current?.emit(
+        "temp:update",
+        {
+          code: tempId,
+          title: nextTitle,
+          content: editorRef.current?.innerHTML || "",
+        },
+        (response) => {
+          if (response?.success) {
+            setSaved(true);
+          }
+        }
+      );
+    }, 350);
+  };
+
 
   const handlePaste = (e) => {
     e.preventDefault();
@@ -128,8 +187,8 @@ function TextEditor({ file, user, onUnauthorized }) {
     const content = editorRef.current.innerHTML;
 
     const endpoint = isTemp
-      ? `${API}/temp/${tempId}`
-      : `${API}/files/save`;
+      ? `/temp/${tempId}`
+      : "/files/save";
 
     const method = isTemp ? "PUT" : "POST";
 
@@ -149,9 +208,8 @@ function TextEditor({ file, user, onUnauthorized }) {
       return;
     }
 
-    const res = await authFetch(endpoint, {
+    const res = await authJsonFetch(endpoint, {
       method,
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
 
@@ -176,8 +234,9 @@ function TextEditor({ file, user, onUnauthorized }) {
         <input
           value={title}
           onChange={(e) => {
-            setTitle(e.target.value);
-            setSaved(false);
+            const nextTitle = e.target.value;
+            setTitle(nextTitle);
+            scheduleRealtimeSave(nextTitle);
           }}
           placeholder="Untitled"
           className="text-2xl font-semibold outline-none px-2 py-1"
@@ -232,7 +291,7 @@ function TextEditor({ file, user, onUnauthorized }) {
           ref={editorRef}
           contentEditable
           suppressContentEditableWarning
-          onInput={() => setSaved(false)}
+          onInput={() => scheduleRealtimeSave()}
           onPaste={handlePaste}
           onDrop={(e) => e.preventDefault()}
           onBeforeInput={(e) => {

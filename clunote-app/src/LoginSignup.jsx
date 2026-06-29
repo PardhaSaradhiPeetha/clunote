@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { setAuthToken } from "./api";
-
-const API = import.meta.env.VITE_API_URL;
+import { postJson, setAuthToken } from "./api";
 
 function WaveLoader() {
   return (
@@ -33,20 +31,15 @@ export default function LoginSignup({ onAuthSuccess, onForgot }) {
     setError("");
 
     const endpoint = isLogin
-      ? `${API}/auth/login`
-      : `${API}/auth/signup`;
+      ? "/auth/login"
+      : "/auth/signup";
 
     const payload = isLogin
       ? { email, password }
       : { username: username.trim(), email, password };
 
     try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(payload),
-      });
+      const res = await postJson(endpoint, payload);
 
       const data = await res.json();
 

@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const http = require("http");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const session = require("express-session");
@@ -12,29 +13,14 @@ const authRoutes = require("./routes/authRoutes");
 const fileRoutes = require("./routes/fileRoutes");
 const tempRoutes = require("./routes/tempRoutes");
 const { startTempCleanupCron } = require("./cron/tempCleanupCron");
+const { setupSockets } = require("./socket");
+const { corsOptions } = require("./config/cors");
 
 const app = express();
+const server = http.createServer(app);
 
-const allowedOrigin = (process.env.FRONTEND_URL || "").replace(/\/$/, "");
-
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin) return callback(null, true);
-
-    const incoming = origin.replace(/\/$/, "");
-
-    if (
-      incoming === allowedOrigin ||
-      incoming.startsWith("http://localhost:")
-    ) {
-      return callback(null, true);
-    }
-
-    console.log("Blocked Origin:", incoming);
-    callback(new Error("Not allowed by CORS"));
-  },
-  credentials: true,
-}));
+app.use(cors(corsOptions));
+setupSockets(server, corsOptions);
 
 app.use(cookieParser());
 app.use(express.json());
@@ -66,11 +52,10 @@ app.use("/temp", tempRoutes);
 const startServer = async () => {
   try {
     await connectMongo();
-    console.log(`[${new Date().toISOString()}] MongoDB connected`);
 
     await startTempCleanupCron();
 
-    app.listen(process.env.PORT, () =>
+    server.listen(process.env.PORT, () =>
       console.log(`Server running at http://localhost:${process.env.PORT}/`)
     );
 

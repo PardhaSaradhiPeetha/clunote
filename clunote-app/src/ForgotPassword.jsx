@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const API = import.meta.env.VITE_API_URL;
+import { postJson } from "./api";
 
 export default function ForgotPassword({ onBack }) {
   const [step, setStep] = useState(1);
@@ -17,10 +17,8 @@ export default function ForgotPassword({ onBack }) {
     setMessage(null);
 
     try {
-      const res = await fetch(`${API}/auth/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      const res = await postJson("/auth/forgot-password", {
+        email: email.trim().toLowerCase(),
       });
 
       const data = await res.json();
@@ -40,10 +38,9 @@ export default function ForgotPassword({ onBack }) {
     setMessage(null);
 
     try {
-      const res = await fetch(`${API}/auth/verify-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), otp }),
+      const res = await postJson("/auth/verify-otp", {
+        email: email.trim().toLowerCase(),
+        otp,
       });
 
       const data = await res.json();
@@ -63,14 +60,10 @@ export default function ForgotPassword({ onBack }) {
     setMessage(null);
 
     try {
-      const res = await fetch(`${API}/auth/reset-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          otp,
-          newPassword,
-        }),
+      const res = await postJson("/auth/reset-password", {
+        email: email.trim().toLowerCase(),
+        otp,
+        newPassword,
       });
 
       const data = await res.json();

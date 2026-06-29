@@ -4,7 +4,6 @@ import DeleteIcon from "./assets/delete.svg";
 import DeleteConfirm from "./DeleteConfirm";
 import { authFetch } from "./api";
 
-const API = import.meta.env.VITE_API_URL;
 const ONE_DAY = 24 * 60 * 60 * 1000;
 
 function FilesList({ onFileOpen, onUnauthorized }) {
@@ -16,7 +15,7 @@ function FilesList({ onFileOpen, onUnauthorized }) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    authFetch(`${API}/files`)
+    authFetch("/files")
       .then((res) => {
         if (res.status === 401) {
           onUnauthorized?.();
@@ -61,7 +60,7 @@ function FilesList({ onFileOpen, onUnauthorized }) {
   const deleteFile = () => {
     if (!deleteTarget) return;
 
-    authFetch(`${API}/files/${deleteTarget.id}`, {
+    authFetch(`/files/${deleteTarget.id}`, {
       method: "DELETE",
     })
       .then((res) => {

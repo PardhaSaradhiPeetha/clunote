@@ -18,11 +18,8 @@ import LoginSignup from "./LoginSignup";
 import ForgotPassword from "./ForgotPassword";
 import ProfileCard from "./Profile";
 import InfoPage from "./Info";
-import { authFetch, clearAuth } from "./api";
-
-const API = import.meta.env.VITE_API_URL;
-
-const createTempId = () => Math.random().toString(36).slice(2, 8);
+import { apiFetch, authFetch, clearAuth } from "./api";
+import { createTempId, getTempCodeFromPath, setTempPath } from "./utils/tempCode";
 
 function Layout() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -46,7 +43,7 @@ function Layout() {
     clearAuth();
 
     const id = createTempId();
-    window.history.replaceState({}, "", `/temp/${id}`);
+    setTempPath(id);
 
     setOpenedFile({
       id,
@@ -56,7 +53,7 @@ function Layout() {
 
     setActiveComponent("openFile");
 
-    authFetch(`${API}/auth/logout`, {
+    authFetch("/auth/logout", {
       method: "POST",
     }).catch(() => { });
   };
@@ -106,7 +103,7 @@ function Layout() {
         return isLoggedIn ? (
           <FilesList
             onFileOpen={async (file) => {
-              const res = await authFetch(`${API}/files/${file.id}`);
+              const res = await authFetch(`/files/${file.id}`);
 
               if (res.status === 401) {
                 handleUnauthorized();
@@ -136,13 +133,14 @@ function Layout() {
     let id = file.id;
     if (!id && !isLoggedIn) {
       id = createTempId();
-      window.history.replaceState({}, "", `/temp/${id}`);
+      setTempPath(id);
     }
 
     setOpenedFile({
       id,
       title: file.title || "Untitled",
-      content: file.content || ""
+      content: file.content || "",
+      isTemp: !!file.isTemp,
     });
 
     setActiveComponent("openFile");
@@ -163,7 +161,7 @@ function Layout() {
     }
 
     const id = createTempId();
-    window.history.replaceState({}, "", `/temp/${id}`);
+    setTempPath(id);
 
     setOpenedFile({ id, title: "Untitled", content: "" });
     setActiveComponent("openFile");
@@ -173,12 +171,10 @@ function Layout() {
     if (isLoggedIn) return;
 
     const loadTemp = async () => {
-      const match = window.location.pathname.match(/^\/temp\/([a-z0-9]{6})$/i);
-      if (!match) return;
+      const id = getTempCodeFromPath();
+      if (!id) return;
 
-      const id = match[1];
-
-      const res = await fetch(`${API}/temp/${id}`);
+      const res = await apiFetch(`/temp/${id}`);
       if (res.status === 404) {
         setOpenedFile({ id, title: "Untitled", content: "" });
         setActiveComponent("openFile");

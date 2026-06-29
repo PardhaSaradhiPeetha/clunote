@@ -1,14 +1,16 @@
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
-
-const isProduction = process.env.NODE_ENV === "production";
-const authCookieOptions = {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? "none" : "lax",
-};
+const {
+    clearAuthCookie,
+    clearUserOtp,
+    createAuthToken,
+    normalizeEmail,
+    publicUser,
+    setAuthCookie,
+    setUserOtp,
+    isValidUserOtp,
+} = require("../utils/auth");
 
 // REGISTER USER
 exports.registerUser = async (req, res) => {
@@ -27,25 +29,13 @@ exports.registerUser = async (req, res) => {
             password: hashed,
         });
 
-        const token = jwt.sign(
-            { id: newUser._id },
-            process.env.JWT_SECRET,
-            { expiresIn: "7d" }
-        );
-
-        res.cookie("token", token, {
-            ...authCookieOptions,
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-        });
+        const token = createAuthToken(newUser._id);
+        setAuthCookie(res, token);
 
         return res.json({
             success: true,
             token,
-            user: {
-                id: newUser._id,
-                username: newUser.username,
-                email: newUser.email,
-            },
+            user: publicUser(newUser),
         });
     } catch (err) {
         console.log(err);
@@ -69,25 +59,13 @@ exports.loginUser = async (req, res) => {
         user.lastLogin = Date.now();
         await user.save();
 
-        const token = jwt.sign(
-            { id: user._id },
-            process.env.JWT_SECRET,
-            { expiresIn: "7d" }
-        );
-
-        res.cookie("token", token, {
-            ...authCookieOptions,
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-        });
+        const token = createAuthToken(user._id);
+        setAuthCookie(res, token);
 
         return res.json({
             success: true,
             token,
-            user: {
-                id: user._id,
-                username: user.username,
-                email: user.email,
-            },
+            user: publicUser(user),
         });
     } catch (err) {
         console.log(err);
@@ -97,7 +75,7 @@ exports.loginUser = async (req, res) => {
 
 // LOGOUT
 exports.logoutUser = (req, res) => {
-    res.clearCookie("token", authCookieOptions);
+    clearAuthCookie(res);
 
     return res.json({
         success: true,
@@ -148,10 +126,7 @@ exports.requestChangePasswordOtp = async (req, res) => {
         if (!match)
             return res.json({ success: false, message: "Wrong password" });
 
-        const otp = Math.floor(100000 + Math.random() * 900000);
-
-        user.resetOTP = otp;
-        user.resetOTPExpire = Date.now() + 5 * 60 * 1000;
+        const otp = setUserOtp(user);
         await user.save();
 
         await sendEmail(
@@ -174,16 +149,12 @@ exports.verifyChangePasswordOtp = async (req, res) => {
         const user = await User.findById(req.user.id);
         if (!user) return res.json({ success: false });
 
-        if (
-            user.resetOTP !== Number(otp) ||
-            Date.now() > user.resetOTPExpire
-        ) {
+        if (!isValidUserOtp(user, otp)) {
             return res.json({ success: false, message: "Invalid OTP" });
         }
 
         user.password = await bcrypt.hash(newPassword, 10);
-        user.resetOTP = undefined;
-        user.resetOTPExpire = undefined;
+        clearUserOtp(user);
         user.lastLogin = Date.now();
         await user.save();
 
@@ -200,9 +171,7 @@ exports.forgotPassword = async (req, res) => {
     try {
         const { email } = req.body;
 
-        const normalizedEmail = String(email || "")
-            .trim()
-            .toLowerCase();
+        const normalizedEmail = normalizeEmail(email);
 
         if (!normalizedEmail) {
             return res.json({ success: false, message: "Email is required" });
@@ -212,9 +181,7 @@ exports.forgotPassword = async (req, res) => {
         if (!user)
             return res.json({ success: false, message: "User not found" });
 
-        const otp = Math.floor(100000 + Math.random() * 900000);
-        user.resetOTP = otp;
-        user.resetOTPExpire = Date.now() + 5 * 60 * 1000; // 5 minutes
+        const otp = setUserOtp(user);
         await user.save();
 
         await sendEmail(normalizedEmail, "Your OTP Code", `Your OTP is: ${otp}`);
@@ -232,9 +199,7 @@ exports.verifyForgotPasswordOtp = async (req, res) => {
     try {
         const { email, otp } = req.body;
 
-        const normalizedEmail = String(email || "")
-            .trim()
-            .toLowerCase();
+        const normalizedEmail = normalizeEmail(email);
 
         if (!normalizedEmail || !otp) {
             return res.json({ success: false, message: "Email and OTP are required" });
@@ -245,10 +210,7 @@ exports.verifyForgotPasswordOtp = async (req, res) => {
             return res.json({ success: false, message: "User not found" });
         }
 
-        if (
-            user.resetOTP !== Number(otp) ||
-            Date.now() > user.resetOTPExpire
-        ) {
+        if (!isValidUserOtp(user, otp)) {
             return res.json({ success: false, message: "Invalid OTP" });
         }
 
@@ -264,9 +226,7 @@ exports.resetPassword = async (req, res) => {
     const { email, otp, newPassword } = req.body;
 
     try {
-        const normalizedEmail = String(email || "")
-            .trim()
-            .toLowerCase();
+        const normalizedEmail = normalizeEmail(email);
 
         if (!normalizedEmail || !otp || !newPassword) {
             return res.json({ success: false, message: "Email, OTP and new password are required" });
@@ -276,18 +236,14 @@ exports.resetPassword = async (req, res) => {
         if (!user)
             return res.json({ success: false, message: "User not found" });
 
-        if (
-            user.resetOTP !== Number(otp) ||
-            Date.now() > user.resetOTPExpire
-        ) {
+        if (!isValidUserOtp(user, otp)) {
             return res.json({ success: false, message: "Invalid OTP" });
         }
 
         const hashed = await bcrypt.hash(newPassword, 10);
 
         user.password = hashed;
-        user.resetOTP = undefined;
-        user.resetOTPExpire = undefined;
+        clearUserOtp(user);
         await user.save();
 
         return res.json({ success: true, message: "Password updated" });
