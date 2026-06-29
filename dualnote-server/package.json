@@ -1,7 +1,7 @@
 {
-  "name": "clunote-server",
+  "name": "dualnote-server",
   "version": "1.0.0",
-  "description": "",
+  "description": "Temporary and persistent content storage system",
   "license": "ISC",
   "author": "Pardha Saradhi",
   "type": "commonjs",

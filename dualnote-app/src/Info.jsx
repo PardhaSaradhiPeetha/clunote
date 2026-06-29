@@ -8,7 +8,7 @@ export default function InfoPage() {
             Help & Support Center
           </h1>
           <p className="text-gray-600">
-            Everything you need to know about using our platform
+            Temporary and persistent content storage with secure access
           </p>
         </div>
 
@@ -40,7 +40,7 @@ export default function InfoPage() {
               <div>
                 <h3 className="font-medium text-gray-800 mb-1">Upload Files</h3>
                 <p className="text-gray-600">
-                  Click the upload button to add your files to the platform
+                  Create temporary notes with access codes or save permanent notes to your account
                 </p>
               </div>
             </div>
@@ -126,7 +126,7 @@ export default function InfoPage() {
                 Terms of Service
               </a>
               <a href="#" className="text-blue-600 hover:underline">
-                clunote Documentation
+                DualNote Documentation
               </a>
               <a href="#" className="text-blue-600 hover:underline">
                 Status Page
@@ -138,7 +138,7 @@ export default function InfoPage() {
         {/* Footer Note */}
         <div className="text-center mt-8 text-gray-500 text-sm">
           <p>
-            © {new Date().getFullYear()} Your Company Name. All rights reserved.
+            © {new Date().getFullYear()} DualNote. All rights reserved.
           </p>
           <p className="mt-1">We're here to help you succeed.</p>
         </div>

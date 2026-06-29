@@ -25,7 +25,7 @@ function Layout() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeComponent, setActiveComponent] = useState("openFile");
   const [openedFile, setOpenedFile] = useState(null);
-  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("clunote_user")) || null);
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("dualnote_user")) || null);
 
   const isLoggedIn = !!user;
 
@@ -79,7 +79,7 @@ function Layout() {
           <LoginSignup
             onAuthSuccess={(user) => {
               setUser(user);
-              localStorage.setItem("clunote_user", JSON.stringify(user));
+              localStorage.setItem("dualnote_user", JSON.stringify(user));
               window.history.replaceState(
                 {},
                 "",
@@ -212,7 +212,7 @@ function Layout() {
               : "opacity-0 w-0 scale-95"
               }`}
           >
-            clunote
+            DualNote
           </p>
           <button
             className="bg-none px-3 rounded-lg transition-colors duration-300 shrink-0 hover:cursor-pointer"
@@ -305,7 +305,7 @@ function Layout() {
         <header className="bg-sky-200 border-b border-gray-200 px-8 py-2 flex items-center justify-between shadow-sm">
           <div className="inline-flex items-center gap-2 text-3xl font-bold text-gray-800">
             <img src={Logo} alt="logo" className="h-9 w-9" />
-            <span>clunote</span>
+            <span>DualNote</span>
           </div>
           <ul className="list-style-none p-1 flex flex-row items-center gap-4">
             <li>

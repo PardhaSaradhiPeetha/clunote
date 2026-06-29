@@ -1,7 +1,7 @@
 services:
   backend:
-    build: ./clunote-server
-    container_name: clunote-backend
+    build: ./dualnote-server
+    container_name: dualnote-backend
     restart: unless-stopped
     env_file:
       - .env
@@ -11,8 +11,8 @@ services:
       - mongo
 
   frontend:
-    build: ./clunote-app
-    container_name: clunote-frontend
+    build: ./dualnote-app
+    container_name: dualnote-frontend
     restart: unless-stopped
     env_file:
       - .env
@@ -23,7 +23,7 @@ services:
 
   mongo:
     image: mongo:7
-    container_name: clunote-mongo
+    container_name: dualnote-mongo
     restart: unless-stopped
     command: ["mongod","--quiet"]
     env_file:

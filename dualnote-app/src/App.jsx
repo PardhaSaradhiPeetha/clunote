@@ -4,7 +4,7 @@ function App() {
   let user = null;
 
   try {
-    user = JSON.parse(localStorage.getItem("clunote_user"));
+    user = JSON.parse(localStorage.getItem("dualnote_user"));
   } catch {
     user = null;
   }

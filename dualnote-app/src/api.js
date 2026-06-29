@@ -7,19 +7,19 @@ export const apiUrl = (path) => {
 
 const jsonHeaders = { "Content-Type": "application/json" };
 
-export const getAuthToken = () => localStorage.getItem("clunote_token");
+export const getAuthToken = () => localStorage.getItem("dualnote_token");
 
 export const setAuthToken = (token) => {
   if (token) {
-    localStorage.setItem("clunote_token", token);
+    localStorage.setItem("dualnote_token", token);
   } else {
-    localStorage.removeItem("clunote_token");
+    localStorage.removeItem("dualnote_token");
   }
 };
 
 export const clearAuth = () => {
-  localStorage.removeItem("clunote_user");
-  localStorage.removeItem("clunote_token");
+  localStorage.removeItem("dualnote_user");
+  localStorage.removeItem("dualnote_token");
 };
 
 export const authHeaders = (headers = {}) => {
