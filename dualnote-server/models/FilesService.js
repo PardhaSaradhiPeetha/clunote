@@ -13,7 +13,10 @@ exports.save = async (userId, clientFileId, title, content) => {
             content: contentEnc.encrypted,
             content_iv: contentEnc.iv,
         },
-        { upsert: true, new: true }
+        {
+            upsert: true,
+            returnDocument: "after",
+        }
     );
 };
 

@@ -11,7 +11,10 @@ exports.createWithId = async (id, title, content) => {
             content,
             expires_at: expiresAt,
         },
-        { upsert: true, new: true }
+        {
+            upsert: true,
+            returnDocument: "after",
+        }
     );
 };
 
