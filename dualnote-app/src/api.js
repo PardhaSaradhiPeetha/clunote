@@ -1,4 +1,6 @@
-export const API_URL = import.meta.env.VITE_API_URL;
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, "");
+
+export const API_URL = configuredApiUrl || window.location.origin;
 
 export const apiUrl = (path) => {
   if (/^https?:\/\//i.test(path)) return path;

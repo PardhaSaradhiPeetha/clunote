@@ -14,7 +14,7 @@ import html2pdf from "html2pdf.js";
 import { saveAs } from "file-saver";
 import { authJsonFetch } from "./api";
 import { useTempSocket } from "./hooks/useTempSocket";
-import { getTempCodeFromPath } from "./utils/tempCode";
+import { getTempCodeFromPath, TEMP_CODE_REGEX } from "./utils/tempCode";
 
 async function downloadPDF(htmlNode, title = "Untitled") {
   const container = document.createElement("div");
@@ -45,13 +45,16 @@ function TextEditor({ file, user, onUnauthorized }) {
   );
 
   const isTemp = file?.isTemp || !user;
-  const tempId =
-    isTemp ? getTempCodeFromPath() : null;
+  const fileTempId = String(file?.id || "").toLowerCase();
+  const tempId = isTemp
+    ? getTempCodeFromPath() || (TEMP_CODE_REGEX.test(fileTempId) ? fileTempId : null)
+    : null;
 
-  const [saved, setSaved] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("idle");
   const editorRef = useRef(null);
   const remoteUpdateRef = useRef(false);
   const saveTimerRef = useRef(null);
+  const saveVersionRef = useRef(0);
   const [title, setTitle] = useState(() =>
     (file?.title || "Untitled").replace(/\.[^/.]+$/, "")
   );
@@ -113,6 +116,7 @@ function TextEditor({ file, user, onUnauthorized }) {
   useEffect(() => {
     if (!editorRef.current) return;
     editorRef.current.innerHTML = file.content || "<p><br></p>";
+    setSaveStatus("idle");
   }, [file]);
 
   const applyRemoteTemp = useCallback((nextTitle, nextContent) => {
@@ -122,10 +126,11 @@ function TextEditor({ file, user, onUnauthorized }) {
       window.clearTimeout(saveTimerRef.current);
     }
 
+    saveVersionRef.current += 1;
     remoteUpdateRef.current = true;
     setTitle(nextTitle);
     editorRef.current.innerHTML = nextContent;
-    setSaved(true);
+    setSaveStatus("saved");
     window.setTimeout(() => {
       remoteUpdateRef.current = false;
     }, 0);
@@ -148,10 +153,18 @@ function TextEditor({ file, user, onUnauthorized }) {
   }, []);
 
   const scheduleRealtimeSave = (nextTitle = title) => {
-    if (!isTemp || !tempId || !socketRef.current || remoteUpdateRef.current) return;
+    if (!isTemp) {
+      setSaveStatus("idle");
+      return;
+    }
+
+    if (!tempId || !socketRef.current || remoteUpdateRef.current) return;
     if (!editorRef.current) return;
 
-    setSaved(false);
+    saveVersionRef.current += 1;
+    const saveVersion = saveVersionRef.current;
+
+    setSaveStatus("saving");
 
     if (saveTimerRef.current) {
       window.clearTimeout(saveTimerRef.current);
@@ -166,8 +179,12 @@ function TextEditor({ file, user, onUnauthorized }) {
           content: editorRef.current?.innerHTML || "",
         },
         (response) => {
+          if (saveVersion !== saveVersionRef.current) return;
+
           if (response?.success) {
-            setSaved(true);
+            setSaveStatus("saved");
+          } else {
+            setSaveStatus("error");
           }
         }
       );
@@ -208,24 +225,47 @@ function TextEditor({ file, user, onUnauthorized }) {
       return;
     }
 
-    const res = await authJsonFetch(endpoint, {
-      method,
-      body: JSON.stringify(payload),
-    });
+    try {
+      setSaveStatus("saving");
 
-    if (res.status === 401) {
-      onUnauthorized?.();
-      alert("Your login expired. Please log in again to save to cloud.");
-      return;
-    }
+      const res = await authJsonFetch(endpoint, {
+        method,
+        body: JSON.stringify(payload),
+      });
 
-    if (!res.ok) {
+      if (res.status === 401) {
+        setSaveStatus("error");
+        onUnauthorized?.();
+        alert("Your login expired. Please log in again to save to cloud.");
+        return;
+      }
+
+      if (!res.ok) {
+        setSaveStatus("error");
+        alert("Save failed");
+        return;
+      }
+
+      setSaveStatus("saved");
+    } catch {
+      setSaveStatus("error");
       alert("Save failed");
-      return;
     }
-
-    setSaved(true);
   };
+
+  const saveLabel = {
+    idle: isTemp ? "Autosave ready" : "Not saved",
+    saving: "Saving...",
+    saved: "Saved",
+    error: "Save failed",
+  }[saveStatus];
+
+  const saveLabelClass = {
+    idle: "border-gray-200 bg-gray-50 text-gray-500",
+    saving: "border-sky-200 bg-sky-50 text-sky-700",
+    saved: "border-green-200 bg-green-50 text-green-700",
+    error: "border-red-200 bg-red-50 text-red-700",
+  }[saveStatus];
 
   return (
     <section className="outline-2 outline-gray-400 rounded-xl w-full h-full flex flex-col">
@@ -243,6 +283,13 @@ function TextEditor({ file, user, onUnauthorized }) {
         />
 
         <ul className="flex gap-3 items-center shrink-0">
+          <li
+            className={`min-w-28 rounded-lg border px-3 py-1 text-center text-sm font-medium ${saveLabelClass}`}
+            aria-live="polite"
+          >
+            {saveLabel}
+          </li>
+
           {tempId && (
             <li className="flex items-center gap-1 px-3 py-1 rounded-lg border border-orange-300 bg-orange-50 text-orange-700 text-sm font-mono">
               <span className="opacity-70">Code:</span>
@@ -422,10 +469,12 @@ function TextEditor({ file, user, onUnauthorized }) {
           {/* Save */}
           <button
             onClick={handleSave}
-            disabled={saved}
+            disabled={saveStatus === "saved" || saveStatus === "saving"}
             className={`p-2 rounded-xl shrink-0 transition-colors
-    ${saved
+    ${saveStatus === "saved"
                 ? "bg-green-500 cursor-default"
+                : saveStatus === "saving"
+                  ? "bg-sky-200 cursor-wait"
                 : "bg-sky-300 hover:bg-sky-400"}
   `}
           >

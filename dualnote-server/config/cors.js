@@ -1,4 +1,13 @@
-const allowedOrigin = (process.env.FRONTEND_URL || "").replace(/\/$/, "");
+const parseOrigins = (value = "") =>
+    value
+        .split(",")
+        .map((origin) => origin.trim().replace(/\/$/, ""))
+        .filter(Boolean);
+
+const allowedOrigins = new Set([
+    ...parseOrigins(process.env.FRONTEND_URL),
+    ...parseOrigins(process.env.FRONTEND_URLS)
+]);
 
 const corsOptions = {
     origin(origin, callback) {
@@ -7,7 +16,7 @@ const corsOptions = {
         const incoming = origin.replace(/\/$/, "");
 
         if (
-            incoming === allowedOrigin ||
+            allowedOrigins.has(incoming) ||
             incoming.startsWith("http://localhost:")
         ) {
             return callback(null, true);

@@ -1,5 +1,4 @@
 const { Server } = require("socket.io");
-
 const TempFiles = require("./models/TempFilesService");
 
 const TEMP_CODE_REGEX = /^[a-z0-9]{6}$/i;
@@ -11,35 +10,69 @@ const setupSockets = (httpServer, corsOptions) => {
     });
 
     io.on("connection", (socket) => {
-        socket.on("temp:join", async ({ code } = {}, ack) => {
-            if (!TEMP_CODE_REGEX.test(String(code || ""))) {
-                ack?.({ success: false, error: "Invalid temp code" });
-                return;
-            }
+        console.log("Connected:", socket.id);
 
-            const normalizedCode = code.toLowerCase();
-            const room = tempRoom(normalizedCode);
-
-            socket.join(room);
-
-            const clients = await io.in(room).fetchSockets();
-            ack?.({ success: true, peers: Math.max(clients.length - 1, 0) });
+        socket.on("disconnect", (reason) => {
+            console.log("Disconnected:", socket.id, reason);
         });
 
-        socket.on("temp:update", async ({ code, title, content } = {}, ack) => {
-            if (!TEMP_CODE_REGEX.test(String(code || ""))) {
-                ack?.({ success: false, error: "Invalid temp code" });
-                return;
-            }
+        socket.on("error", (err) => {
+            console.error("Socket Error:", err);
+        });
 
-            const normalizedCode = code.toLowerCase();
-            const room = tempRoom(normalizedCode);
-
-            if (!socket.rooms.has(room)) {
-                socket.join(room);
-            }
-
+        // Join temporary room
+        socket.on("temp:join", async ({ code } = {}, ack) => {
             try {
+                if (!TEMP_CODE_REGEX.test(String(code || ""))) {
+                    return ack?.({
+                        success: false,
+                        error: "Invalid temp code",
+                    });
+                }
+
+                const normalizedCode = code.toLowerCase();
+                const room = tempRoom(normalizedCode);
+
+                socket.join(room);
+
+                const clients = await io.in(room).fetchSockets();
+
+                console.log(
+                    `${socket.id} joined ${room} (${clients.length} client(s))`
+                );
+
+                ack?.({
+                    success: true,
+                    peers: Math.max(clients.length - 1, 0),
+                });
+            } catch (err) {
+                console.error("temp:join:", err);
+                ack?.({
+                    success: false,
+                    error: "Join failed",
+                });
+            }
+        });
+
+        // Sync updates
+        socket.on("temp:update", async ({ code, title, content } = {}, ack) => {
+            try {
+                if (!TEMP_CODE_REGEX.test(String(code || ""))) {
+                    return ack?.({
+                        success: false,
+                        error: "Invalid temp code",
+                    });
+                }
+
+                const normalizedCode = code.toLowerCase();
+                const room = tempRoom(normalizedCode);
+
+                if (!socket.rooms.has(room)) {
+                    socket.join(room);
+                }
+
+                console.log(`Update received for ${normalizedCode}`);
+
                 const result = await TempFiles.saveOrDelete(
                     normalizedCode,
                     title,
@@ -47,9 +80,16 @@ const setupSockets = (httpServer, corsOptions) => {
                 );
 
                 if (!result.stored) {
-                    socket.to(room).emit("temp:deleted", { code: normalizedCode });
-                    ack?.({ success: true, ...result });
-                    return;
+                    console.log(`Deleted ${normalizedCode}`);
+
+                    socket.to(room).emit("temp:deleted", {
+                        code: normalizedCode,
+                    });
+
+                    return ack?.({
+                        success: true,
+                        ...result,
+                    });
                 }
 
                 socket.to(room).emit("temp:update", {
@@ -59,10 +99,17 @@ const setupSockets = (httpServer, corsOptions) => {
                     updatedAt: Date.now(),
                 });
 
-                ack?.({ success: true, ...result });
+                ack?.({
+                    success: true,
+                    ...result,
+                });
             } catch (err) {
-                console.error("socket temp:update:", err);
-                ack?.({ success: false, error: "Save failed" });
+                console.error("temp:update:", err);
+
+                ack?.({
+                    success: false,
+                    error: "Save failed",
+                });
             }
         });
     });
